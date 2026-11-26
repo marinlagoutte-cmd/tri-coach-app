@@ -273,13 +273,13 @@ function ClubSessionSheet({ desc }) {
     <div className="rounded-xl border border-ink-800 overflow-hidden">
       {parsed.warmup && (
         <div className="bg-ink-950 border-b border-ink-800 p-2.5">
-          <span className="text-[12px] font-semibold text-ink-400 block mb-1">Échauffement</span>
+          <span className="text-[11px] font-extrabold uppercase italic tracking-wide text-ink-400 block mb-1">Échauffement</span>
           <SeriesLines text={parsed.warmup} />
         </div>
       )}
       <div className="bg-ink-950 p-2.5 relative">
         <div className="flex items-center justify-between mb-1">
-          <span className="text-[12px] font-semibold text-volt-500">Corps de séance</span>
+          <span className="text-[11px] font-extrabold uppercase italic tracking-wide text-volt-500">Corps de séance</span>
           {parsed.total && (
             <span className="text-[11px] font-semibold text-volt-500 bg-volt-500/10 px-2 py-0.5 rounded-full tabular-nums">
               Total {parsed.total}
@@ -338,7 +338,7 @@ function SeasonPlanExtras({ workout, part }) {
       )}
       {workout.notes && (
         <div className="rounded-xl border border-ink-800 bg-ink-950 p-2.5">
-          <span className="text-[12px] font-semibold text-ink-300 mb-1 flex items-center gap-1.5"><Lightbulb size={14} aria-hidden="true" /> À retenir</span>
+          <span className="text-[11px] font-extrabold uppercase italic tracking-wide text-ink-300 mb-1 flex items-center gap-1.5"><Lightbulb size={14} aria-hidden="true" /> À retenir</span>
           <p className="text-[12px] text-ink-300 leading-snug">{workout.notes}</p>
         </div>
       )}
@@ -351,7 +351,7 @@ function FieldsGrid({ workout, title, dimmed }) {
   return (
     <div className={dimmed ? 'opacity-60' : ''}>
       {title && <p className="text-[11px] font-semibold text-ink-500 mb-1.5">{title}</p>}
-      <p className="text-[18px] font-bold text-ink-50 leading-snug">{workout.title}</p>
+      <h2 className="text-[20px] text-ink-50 leading-tight">{workout.title}</h2>
       <p className="text-[13px] text-ink-400 mb-2.5 tabular-nums">{workout.duration}</p>
       {!dimmed && <EnviroAdjustment workout={workout} />}
       {!dimmed && <IntervalBars desc={workout.desc} />}
@@ -362,7 +362,7 @@ function FieldsGrid({ workout, title, dimmed }) {
       )}
       {workout.structure && (
         <div className="bg-volt-500/5 border border-volt-500/20 p-2.5 rounded-lg mb-2">
-          <span className="text-[11px] text-volt-500 font-bold mb-0.5 flex items-center gap-1">Structure de la séance <InfoTip id="notation" /></span>
+          <span className="text-[11px] text-volt-500 font-extrabold uppercase italic tracking-wide mb-0.5 flex items-center gap-1">Structure de la séance <InfoTip id="notation" /></span>
           <p className="text-[11px] text-ink-200 leading-relaxed">{workout.structure}</p>
         </div>
       )}

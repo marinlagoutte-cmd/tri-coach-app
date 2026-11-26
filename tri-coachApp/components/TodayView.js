@@ -9,7 +9,7 @@
 //   - la semaine (barres par jour : prévu / réalisé) ;
 //   - la forme d'après la charge Strava réelle (lib/recentTraining.js).
 
-import { ChevronRight, Flame, Leaf, Check, X, MessageCircle, Flag } from 'lucide-react';
+import { ArrowRight, Flame, Leaf, Check, X, MessageCircle, Flag } from 'lucide-react';
 import { shortLabel, parseClubSessionDesc, parseDurationMinutes } from '../lib/workouts';
 import { DAYS_OF_WEEK } from '../lib/defaults';
 import InfoTip from './help/InfoTip';
@@ -32,26 +32,28 @@ function SessionHero({ w, done, onOpen }) {
   const swimTotal = shortLabel(w.type) === 'SWIM' ? parseClubSessionDesc(w.desc)?.total : null;
   const third = swimTotal ? { value: swimTotal, label: 'Distance' } : { value: w.effortZone || '—', label: 'Zone' };
   return (
-    <button type="button" onClick={() => onOpen(w)} className={`w-full text-left rounded-2xl border p-3.5 active:scale-[0.99] transition-transform ${m.tint}`}>
+    <button type="button" onClick={() => onOpen(w)} className={`w-full text-left rounded-md border p-3.5 active:scale-[0.99] transition-transform ${m.tint}`}>
       <div className="flex items-center gap-2">
         <SportDot type={w.type} size={26} />
-        <span className="text-[13px] font-medium text-ink-200">{m.name}{w.slot ? <span className="text-ink-400 font-normal"> · {w.slot}</span> : null}</span>
+        <span className="text-[12px] font-extrabold uppercase italic tracking-wide text-ink-100">{m.name}{w.slot ? <span className="text-ink-400 font-semibold"> · {w.slot}</span> : null}</span>
         {done && (
           <span className="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-500">
             <Check size={14} strokeWidth={2.6} aria-hidden="true" /> Faite
           </span>
         )}
       </div>
-      <p className="mt-2 text-[16px] font-bold text-ink-50 leading-snug">{w.title}</p>
+      <p className="mt-2.5 text-[18px] font-extrabold text-ink-50 leading-tight">{w.title}</p>
       <div className="mt-3 grid grid-cols-3 gap-3">
         <Stat value={w.duration} label="Durée" />
         <Stat value={w.intensity || '—'} label="Intensité" />
         <Stat value={third.value} label={third.label} />
       </div>
       {w.structure && <p className="mt-3 text-[13px] text-ink-300 leading-snug">{w.structure}</p>}
-      <div className="mt-3 flex items-center justify-between text-[13px] font-semibold text-volt-500">
-        <span>Voir la séance complète</span>
-        <ChevronRight size={18} aria-hidden="true" />
+      <div className="skew-utr mt-3.5 h-11 border border-volt-500 flex items-center">
+        <span className="w-full px-3.5 flex items-center justify-between text-[12px] font-extrabold uppercase italic tracking-wide text-volt-500">
+          <span>Voir la séance</span>
+          <ArrowRight size={16} strokeWidth={2.4} aria-hidden="true" />
+        </span>
       </div>
     </button>
   );
@@ -81,8 +83,8 @@ function WeekBars({ workoutsN, doneIds, todayIdx }) {
       {planned.map((p, i) => (
         <div key={DAYS_OF_WEEK[i]} className="flex flex-col items-center gap-1">
           <div className="relative w-full h-14 flex items-end justify-center">
-            <div className="w-3.5 rounded-full bg-ink-800" style={{ height: `${Math.max(p ? 8 : 3, (p / max) * 100)}%` }} />
-            {done[i] > 0 && <div className="absolute bottom-0 w-3.5 rounded-full bg-volt-500" style={{ height: `${Math.max(8, (Math.min(done[i], p) / max) * 100)}%` }} />}
+            <div className="w-3.5 rounded-[2px] bg-ink-800" style={{ height: `${Math.max(p ? 8 : 3, (p / max) * 100)}%` }} />
+            {done[i] > 0 && <div className="absolute bottom-0 w-3.5 rounded-[2px] bg-volt-500" style={{ height: `${Math.max(8, (Math.min(done[i], p) / max) * 100)}%` }} />}
           </div>
           <span className={`text-[11px] ${i === todayIdx ? 'font-bold text-volt-500' : 'text-ink-500'}`}>{DAY_LETTERS[i]}</span>
         </div>
@@ -119,13 +121,11 @@ export default function TodayView({
       {/* En-tête du jour */}
       <div className="px-1 flex items-end justify-between gap-3">
         <div>
-          <p className="text-[13px] text-ink-400">{firstName ? `Salut ${firstName}` : 'Salut'}</p>
-          <h2 className="text-base font-bold text-ink-50 leading-tight">{dayName} {d} {MONTHS[mo - 1]}</h2>
+          <p className="text-[11px] font-bold uppercase italic tracking-wide text-ink-400">{firstName ? `Salut ${firstName}` : 'Salut'}</p>
+          <h2 className="font-comico text-[26px] text-ink-50 mt-0.5">{dayName} {d} {MONTHS[mo - 1]}</h2>
         </div>
         {weekLoad && (
-          <span className={`inline-flex items-center gap-1 text-[12px] font-semibold px-2.5 py-1 rounded-full ${
-            weekLoad.kind === 'decharge' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-volt-500/10 text-volt-500'
-          }`}>
+          <span className="skew-utr-bg inline-flex items-center gap-1 text-[11px] font-extrabold uppercase italic tracking-wide px-3 py-1.5 text-white" style={{ '--skew-bg': weekLoad.kind === 'decharge' ? '#566331' : '#2C73B3' }}>
             {weekLoad.kind === 'decharge' ? <Leaf size={13} aria-hidden="true" /> : <Flame size={13} aria-hidden="true" />}
             {weekLoad.label || (weekLoad.kind === 'decharge' ? 'Décharge' : `Charge ${weekLoad.index}`)}
           </span>

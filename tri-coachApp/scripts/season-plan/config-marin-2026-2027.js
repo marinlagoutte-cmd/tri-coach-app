@@ -24,7 +24,7 @@ export const MARIN_2026_2027 = {
     "Ambès (Low Triathlon) non placé : en 2026 il avait lieu le même samedi que le format M du Triathlon de Bordeaux (5/09), objectif de fin de saison retenu.",
     'Trois courses en 15 jours fin avril-début mai (Hostens, Bègles, sélection régionale) : Hostens et Bègles en mini-affûtage, à alléger si la fatigue s\'installe.',
     'Repères : FTP 360 W (test dédié), VMA 19 km/h (estimée d\'après le 10 km de référence et la Z2 confirmée à 4:45-5:10/km), CSS 1:40/100 m, FC max 191 et zones cardio manuelles.',
-    'Retour à Bordeaux la semaine du 16/11 (semaine de transition) ; créneaux club (natation mardi matin, mercredi midi, vendredi matin ; piste jeudi soir) à partir du 23/11.',
+    'Retour à Bordeaux la semaine du 16/11 (semaine de transition) ; créneaux club (natation club mardi matin et vendredi matin (nage perso mercredi midi) ; piste jeudi soir) à partir du 23/11.',
     'Cycle 3:1 dans la continuité du cycle en cours (décharge du 12 au 18/10), dimanche repos complet.',
   ],
   calendar: [

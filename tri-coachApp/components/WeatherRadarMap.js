@@ -734,7 +734,7 @@ export default function WeatherRadarMap() {
     if (!route) return;
 
     const latlngs = route.points.map((p) => [p.lat, p.lon]);
-    L.polyline(latlngs, { color: '#FC4C02', weight: 4, opacity: 0.85 }).addTo(group);
+    L.polyline(latlngs, { color: '#307BBF', weight: 4, opacity: 0.9 }).addTo(group);
 
     if (routeWind?.length) {
       const start = routeWind[0];

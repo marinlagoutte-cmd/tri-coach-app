@@ -41,7 +41,7 @@ function ActivityMap({ polyline }) {
       if (cancelled || !mapElRef.current || mapRef.current) return;
       const map = L.map(mapElRef.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false });
       L.tileLayer(DARK_TILES, { attribution: TILES_ATTRIBUTION, maxZoom: 19, subdomains: 'abcd' }).addTo(map);
-      L.polyline(points, { color: '#FC4C02', weight: 4, opacity: 0.9 }).addTo(map);
+      L.polyline(points, { color: '#307BBF', weight: 4, opacity: 0.95 }).addTo(map);
       L.circleMarker(points[0], { radius: 6, color: '#34D399', fillColor: '#34D399', fillOpacity: 1 }).addTo(map);
       L.circleMarker(points[points.length - 1], { radius: 6, color: '#FF4D80', fillColor: '#FF4D80', fillOpacity: 1 }).addTo(map);
       map.fitBounds(L.latLngBounds(points), { padding: [16, 16] });

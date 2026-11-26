@@ -14,31 +14,41 @@
    Les gris secondaires du thème clair sont assombris (ink-500 ≈ 6:1, ink-600 ≈ 4,6:1 sur
    blanc) et ink-600 est éclairci en thème sombre. */
 :root {
-  --ink-50: 16 19 26;
-  --ink-100: 20 24 31;
-  --ink-200: 38 43 51;
-  --ink-300: 56 62 71;
-  --ink-400: 75 81 90;
-  --ink-500: 92 98 107;
-  --ink-600: 102 108 117;
-  --ink-700: 196 200 204;
-  --ink-800: 228 230 232;
+  /* Thème clair = papier crème UTR (#f5f1ea) ; cartes blanches ; texte quasi noir tinté chaud */
+  --ink-50: 20 20 18;
+  --ink-100: 28 27 24;
+  --ink-200: 52 49 44;
+  --ink-300: 78 74 67;
+  --ink-400: 96 91 83;
+  --ink-500: 106 101 92;
+  --ink-600: 112 106 96;
+  --ink-700: 205 198 184;
+  --ink-800: 226 220 206;
   --ink-900: 255 255 255;
-  --ink-950: 246 247 248;
+  --ink-950: 245 241 234;
+  --focus: 36 95 150;
+  --c-good: 86 99 49;
+  --c-warn: 122 74 31;
+  --c-bad: 153 60 29;
 }
 
 .dark {
-  --ink-50: 246 247 248;
-  --ink-100: 255 255 255;
-  --ink-200: 228 230 232;
-  --ink-300: 199 203 206;
-  --ink-400: 165 170 176;
-  --ink-500: 142 148 157;
-  --ink-600: 122 129 140;
-  --ink-700: 61 67 76;
-  --ink-800: 38 43 51;
-  --ink-900: 20 24 31;
-  --ink-950: 16 19 26;
+  /* Thème sombre = noir UTR, texte crème */
+  --ink-50: 245 241 234;
+  --ink-100: 255 253 248;
+  --ink-200: 232 227 216;
+  --ink-300: 206 200 188;
+  --ink-400: 172 166 154;
+  --ink-500: 148 143 132;
+  --ink-600: 135 131 121;
+  --ink-700: 52 55 58;
+  --ink-800: 38 41 44;
+  --ink-900: 21 23 25;
+  --ink-950: 11 12 13;
+  --focus: 91 155 211;
+  --c-good: 163 187 110;
+  --c-warn: 224 165 127;
+  --c-bad: 240 138 102;
 }
 
 /* Densité d'affichage : base 14 px au lieu de 16 px (demandes répétées de l'athlète : textes
@@ -48,6 +58,8 @@
 html {
   font-size: 14px;
 }
+html:not(.dark) { color-scheme: light; }
+html.dark { color-scheme: dark; }
 
 html, body {
   background-color: rgb(var(--ink-950)); /* ink-950 */
@@ -79,13 +91,72 @@ button, a, [role="button"], summary {
 }
 
 h1, h2, h3, .font-display {
-  font-family: var(--font-display), sans-serif;
-  letter-spacing: 0.01em;
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
+/* Chiffres et valeurs d'instrument : Technor, la police des chiffres du site UTR */
 .font-mono, code, pre {
-  font-family: var(--font-mono), ui-monospace, monospace;
+  font-family: var(--font-technor), var(--font-body), ui-sans-serif, sans-serif;
+  letter-spacing: -0.01em;
 }
+
+/* Grand titre d'écran (Comico) : une seule fois par écran, jamais dans un contrôle */
+.font-comico {
+  font-family: var(--font-comico), ui-serif, Georgia, serif;
+  font-weight: 400;
+  font-style: normal;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+/* Signature UTR : le parallélogramme incliné de 10°. L'élément s'incline, son contenu se redresse. */
+.skew-utr { transform: skewX(-10deg); }
+.skew-utr > * { transform: skewX(10deg); }
+.skew-utr-bg { position: relative; isolation: isolate; }
+.skew-utr-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--skew-bg, rgb(var(--focus)));
+  transform: skewX(-10deg);
+  border-radius: 2px;
+}
+
+/* Boutons d'action pleins : parallélogramme incliné de 10° (signature UTR) posé sur un pseudo-élément,
+   pour que le texte reste droit. S'applique à tous les boutons/liens à fond bleu de marque, sans toucher
+   aux composants ; les barres de progression (div/span) ne sont pas concernées. */
+button.bg-volt-500, a.bg-volt-500, label.bg-volt-500, [role="button"].bg-volt-500,
+button.bg-gradient-to-r.from-volt-500, button.bg-gradient-to-tr.from-volt-500 {
+  background: transparent !important;
+  position: relative;
+  isolation: isolate;
+  border-radius: 0 !important;
+}
+button.bg-volt-500::before, a.bg-volt-500::before, label.bg-volt-500::before, [role="button"].bg-volt-500::before,
+button.bg-gradient-to-r.from-volt-500::before, button.bg-gradient-to-tr.from-volt-500::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #2C73B3;
+  transform: skewX(-10deg);
+  border-radius: 2px;
+  transition: background-color 0.15s ease-out;
+}
+button.bg-volt-500:hover::before, a.bg-volt-500:hover::before, button.bg-volt-500:active::before { background: #245F96; }
+
+/* Séparateur en pointillés fins (filet des blocs d'UTR) */
+.rule-dotted { border-top: 1px dashed rgb(var(--ink-700)); }
+
+/* Surfaces du navigateur thématisées : sélection, curseur, cases et curseurs de formulaire */
+::selection { background: rgba(48, 123, 191, 0.35); }
+input, textarea { caret-color: #307BBF; }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: #2C73B3; }
 
 .scrollbar-none::-webkit-scrollbar {
   display: none;
@@ -109,12 +180,12 @@ h1, h2, h3, .font-display {
   border-radius: 999px;
 }
 
-/* Focus clavier visible partout (accessibilité) — anneau orange de marque au lieu
+/* Focus clavier visible partout (accessibilité) — anneau bleu Étel de marque au lieu
    du contour bleu par défaut du navigateur, cohérent avec l'identité de l'app. */
 :focus-visible {
-  outline: 2px solid #FC4C02;
+  outline: 2px solid rgb(var(--focus));
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
 @keyframes fadeIn {
@@ -126,8 +197,8 @@ h1, h2, h3, .font-display {
 }
 
 @keyframes pulseGlow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(252, 76, 2, 0.30); }
-  50% { box-shadow: 0 0 0 6px rgba(252, 76, 2, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(48, 123, 191, 0.30); }
+  50% { box-shadow: 0 0 0 6px rgba(48, 123, 191, 0); }
 }
 .animate-pulseGlow {
   animation: pulseGlow 2s ease-out infinite;
@@ -144,7 +215,7 @@ h1, h2, h3, .font-display {
   100% { background-position: 200% 0; opacity: 0; }
 }
 .animate-triSweep {
-  background-image: linear-gradient(90deg, transparent, rgba(34,211,238,0.35), rgba(252,211,77,0.35), rgba(251,146,60,0.35), transparent);
+  background-image: linear-gradient(90deg, transparent, rgba(48,123,191,0.35), rgba(107,140,48,0.35), rgba(139,78,42,0.35), transparent);
   background-size: 250% 100%;
   animation: triSpectrumSweep 0.6s ease-out;
 }
@@ -197,7 +268,8 @@ h1, h2, h3, .font-display {
 /* Thème clair : les couleurs vives utilisées EN TEXTE (réglées pour le fond sombre) passent à
    une nuance foncée lisible sur blanc (≥ 4,5:1). Fonds, pastilles et icônes sur fond coloré
    ne sont pas concernés. */
-html:not(.dark) .text-volt-300, html:not(.dark) .text-volt-400, html:not(.dark) .text-volt-500, html:not(.dark) .text-flare-400 { color: #AD3400; }
+html:not(.dark) .text-volt-300, html:not(.dark) .text-volt-400, html:not(.dark) .text-volt-500, html:not(.dark) .text-flare-400 { color: #245F96; }
+.dark .text-volt-500, .dark .text-flare-400 { color: #5B9BD3; }
 html:not(.dark) .text-amber-300, html:not(.dark) .text-amber-400, html:not(.dark) .text-amber-500 { color: #A34A04; }
 html:not(.dark) .text-emerald-300, html:not(.dark) .text-emerald-400, html:not(.dark) .text-emerald-500, html:not(.dark) .text-emerald-500\/70 { color: #047857; }
 html:not(.dark) .text-cyan-300, html:not(.dark) .text-cyan-400, html:not(.dark) .text-cyan-500 { color: #0E7490; }
@@ -223,10 +295,7 @@ html:not(.dark) .text-red-400, html:not(.dark) .text-red-500 { color: #B91C1C; }
    2. Couleurs posées EN LIGNE dans le code (valeurs du Profil, étiquettes de zones Z1-Z5) :
       mêmes nuances foncées que les classes ci-dessus. Le sélecteur ne vise que la propriété
       « color » (jamais « background-color »). */
-html:not(.dark) .bg-volt-500 { background-color: #B83700; }
 html:not(.dark) .bg-sky-600 { background-color: #0369A1; }
-html:not(.dark) .bg-gradient-to-r.from-volt-500, html:not(.dark) .bg-gradient-to-tr.from-volt-500 { background-image: none; background-color: #B83700; }
-html:not(.dark) :is([style^="color: rgb(252, 76, 2)"], [style*="; color: rgb(252, 76, 2)"], [style^="color: rgb(240, 61, 0)"], [style*="; color: rgb(240, 61, 0)"]) { color: #AD3400 !important; }
 html:not(.dark) :is([style^="color: rgb(251, 191, 36)"], [style*="; color: rgb(251, 191, 36)"]) { color: #A16207 !important; }
 html:not(.dark) :is([style^="color: rgb(34, 211, 238)"], [style*="; color: rgb(34, 211, 238)"]) { color: #0E7490 !important; }
 html:not(.dark) :is([style^="color: rgb(52, 211, 153)"], [style*="; color: rgb(52, 211, 153)"]) { color: #047857 !important; }

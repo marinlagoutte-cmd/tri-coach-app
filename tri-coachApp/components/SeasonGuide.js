@@ -192,7 +192,7 @@ function Block({ b, searching, todayIso }) {
     case 'note':
       return <p className="text-[12px] text-ink-400 leading-relaxed"><Rich text={b.text} /></p>;
     case 'callout':
-      return <p className="text-[13px] text-ink-100 leading-relaxed border-l-2 border-volt-500 bg-volt-500/5 rounded-r-lg px-3 py-2"><Rich text={b.text} /></p>;
+      return <p className="text-[13px] text-ink-100 leading-relaxed border border-volt-500/30 bg-volt-500/5 rounded-md px-3 py-2"><Rich text={b.text} /></p>;
     case 'list':
       return (
         <ul className="space-y-1.5">

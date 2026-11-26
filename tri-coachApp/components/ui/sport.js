@@ -3,12 +3,12 @@ import { Waves, Bike, Footprints, Repeat, Dumbbell, Moon } from 'lucide-react';
 import { shortLabel } from '../../lib/workouts';
 
 const META = {
-  SWIM: { Icon: Waves, name: 'Natation', dot: 'bg-cyan-500', tint: 'bg-cyan-500/10 border-cyan-500/25', text: 'text-cyan-500' },
-  BIKE: { Icon: Bike, name: 'Vélo', dot: 'bg-amber-500', tint: 'bg-amber-500/10 border-amber-500/25', text: 'text-amber-500' },
-  RUN: { Icon: Footprints, name: 'Course à pied', dot: 'bg-emerald-500', tint: 'bg-emerald-500/10 border-emerald-500/25', text: 'text-emerald-500' },
-  BRICK: { Icon: Repeat, name: 'Enchaînement', dot: 'bg-violet-500', tint: 'bg-violet-500/10 border-violet-500/25', text: 'text-violet-500' },
-  REPOS: { Icon: Moon, name: 'Repos', dot: 'bg-ink-600', tint: 'bg-ink-900 border-ink-800', text: 'text-ink-400' },
-  OTHER: { Icon: Dumbbell, name: 'Renforcement', dot: 'bg-ink-500', tint: 'bg-ink-900 border-ink-800', text: 'text-ink-300' },
+  SWIM: { Icon: Waves, name: 'Natation', dot: 'bg-etel', tint: 'bg-etel/10 border-etel/30', text: 'text-volt-600 dark:text-volt-300' },
+  BIKE: { Icon: Bike, name: 'Vélo', dot: 'bg-terrain', tint: 'bg-terrain/10 border-terrain/30', text: 'text-terrain dark:text-terrain-light' },
+  RUN: { Icon: Footprints, name: 'Course à pied', dot: 'bg-foret', tint: 'bg-foret/10 border-foret/30', text: 'text-foret dark:text-foret-light' },
+  BRICK: { Icon: Repeat, name: 'Enchaînement', dot: 'bg-tri-spectrum', tint: 'bg-ink-900 border-ink-800', text: 'text-ink-200' },
+  REPOS: { Icon: Moon, name: 'Repos', dot: 'bg-ink-500', tint: 'bg-ink-900 border-ink-800', text: 'text-ink-400' },
+  OTHER: { Icon: Dumbbell, name: 'Renforcement', dot: 'bg-ink-300', tint: 'bg-ink-900 border-ink-800', text: 'text-ink-300' },
 };
 
 export function sportMeta(type) {
@@ -22,7 +22,7 @@ export function SportDot({ type, size = 28, title }) {
   const m = sportMeta(type);
   const I = m.Icon;
   return (
-    <span className={`inline-flex items-center justify-center rounded-full text-white shrink-0 ${m.dot}`} style={{ width: size, height: size }} aria-hidden={title ? undefined : 'true'} title={title}>
+    <span className={`inline-flex items-center justify-center rounded-sm text-white shrink-0 ${m.dot}`} style={{ width: size, height: size }} aria-hidden={title ? undefined : 'true'} title={title}>
       <I size={Math.round(size * 0.55)} strokeWidth={2.2} />
     </span>
   );

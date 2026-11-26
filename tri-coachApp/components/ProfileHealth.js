@@ -20,8 +20,8 @@ function swimPaceToSeconds(str) {
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
 
 const METRICS = [
-  { key: 'weight', label: 'Poids', unit: 'kg', color: '#FC4C02' },
-  { key: 'fcRepos', label: 'FC repos', unit: 'bpm', color: '#F03D00' },
+  { key: 'weight', label: 'Poids', unit: 'kg', color: '#307BBF' },
+  { key: 'fcRepos', label: 'FC repos', unit: 'bpm', color: '#C9855F' },
   { key: 'vfc', label: 'VFC (HRV)', unit: 'ms', color: '#34D399' },
   { key: 'sleepHours', label: 'Sommeil', unit: 'h', color: '#818CF8' },
   { key: 'fcMax', label: 'FC max', unit: 'bpm', color: '#F43F5E' },

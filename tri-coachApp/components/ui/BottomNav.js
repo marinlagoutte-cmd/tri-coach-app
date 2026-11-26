@@ -1,6 +1,6 @@
-// components/ui/BottomNav.js — barre de navigation flottante (pilule) avec bouton central
-// d'actions rapides, icônes au trait et petit libellé. Inspirée des apps sport de référence :
-// l'action la plus utile au centre, le reste calme.
+// components/ui/BottomNav.js — barre du bas pleine largeur (noire en sombre, crème en clair), façon barre
+// d'inscription du site UTR : onglet actif repéré par un parallélogramme incliné de 10° au-dessus de l'icône,
+// libellés en italique capitales, bouton central d'actions rapides en parallélogramme bleu Étel.
 import { House, CalendarDays, Target, MessageCircle, Plus } from 'lucide-react';
 
 const ITEMS = {
@@ -17,35 +17,35 @@ function NavItem({ id, label, active, onClick }) {
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`flex-1 min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-full transition-colors ${active ? 'text-volt-500' : 'text-ink-400'}`}
+      className={`relative flex-1 min-h-[56px] flex flex-col items-center justify-center gap-1 transition-colors ${active ? 'text-ink-50' : 'text-ink-400'}`}
     >
-      <Icon size={21} strokeWidth={active ? 2.4 : 1.9} aria-hidden="true" />
-      <span className={`text-[10px] leading-none ${active ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+      <span aria-hidden="true" className={`skew-utr-bg absolute top-0 h-[3px] w-9 transition-opacity ${active ? 'opacity-100' : 'opacity-0'}`} style={{ '--skew-bg': '#307BBF' }} />
+      <Icon size={20} strokeWidth={active ? 2.4 : 1.9} aria-hidden="true" />
+      <span className={`text-[10px] leading-none uppercase italic tracking-wide ${active ? 'font-extrabold' : 'font-bold'}`}>{label}</span>
     </button>
   );
 }
 
 export default function BottomNav({ activeTab, onChange, labels, actionsOpen, onToggleActions }) {
   return (
-    <nav aria-label="Navigation principale" className="fixed bottom-0 inset-x-0 z-40 pointer-events-none pb-[calc(env(safe-area-inset-bottom)+8px)]">
-      <div className="pointer-events-auto mx-auto max-w-md px-3">
-        <div className="flex items-center rounded-full bg-ink-900/95 backdrop-blur-md border border-ink-800 shadow-[0_8px_24px_rgba(0,0,0,0.18)] px-1.5 h-[60px]">
-          <NavItem id="today" label={labels.today} active={activeTab === 'today'} onClick={() => onChange('today')} />
-          <NavItem id="calendar" label={labels.calendar} active={activeTab === 'calendar'} onClick={() => onChange('calendar')} />
-          <div className="w-[64px] flex justify-center shrink-0">
-            <button
-              type="button"
-              onClick={onToggleActions}
-              aria-expanded={actionsOpen}
-              aria-label={actionsOpen ? 'Fermer les actions rapides' : 'Actions rapides et outils'}
-              className="-mt-7 w-[54px] h-[54px] rounded-full bg-ink-50 text-ink-950 flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.18)] border-4 border-ink-950 active:scale-95 transition-transform"
-            >
-              <Plus size={24} strokeWidth={2.4} className={`transition-transform duration-200 ${actionsOpen ? 'rotate-45' : ''}`} aria-hidden="true" />
-            </button>
-          </div>
-          <NavItem id="objective" label={labels.objective} active={activeTab === 'objective'} onClick={() => onChange('objective')} />
-          <NavItem id="chat" label={labels.chat} active={activeTab === 'chat'} onClick={() => onChange('chat')} />
+    <nav aria-label="Navigation principale" className="fixed bottom-0 inset-x-0 z-40 bg-ink-900 border-t border-ink-800 pb-[env(safe-area-inset-bottom)]">
+      <div className="mx-auto max-w-md flex items-center px-1 h-[56px]">
+        <NavItem id="today" label={labels.today} active={activeTab === 'today'} onClick={() => onChange('today')} />
+        <NavItem id="calendar" label={labels.calendar} active={activeTab === 'calendar'} onClick={() => onChange('calendar')} />
+        <div className="w-[72px] flex justify-center shrink-0">
+          <button
+            type="button"
+            onClick={onToggleActions}
+            aria-expanded={actionsOpen}
+            aria-label={actionsOpen ? 'Fermer les actions rapides' : 'Actions rapides et outils'}
+            className="skew-utr-bg -mt-5 w-[52px] h-[44px] flex items-center justify-center text-white active:scale-95 transition-transform shadow-glow"
+            style={{ '--skew-bg': '#2C73B3' }}
+          >
+            <Plus size={24} strokeWidth={2.6} className={`transition-transform duration-200 ${actionsOpen ? 'rotate-45' : ''}`} aria-hidden="true" />
+          </button>
         </div>
+        <NavItem id="objective" label={labels.objective} active={activeTab === 'objective'} onClick={() => onChange('objective')} />
+        <NavItem id="chat" label={labels.chat} active={activeTab === 'chat'} onClick={() => onChange('chat')} />
       </div>
     </nav>
   );

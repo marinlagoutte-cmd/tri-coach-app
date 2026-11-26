@@ -12,12 +12,12 @@ export default function UnderlineTabs({ tabs, value, onChange, ariaLabel, scroll
             role="tab"
             aria-selected={active}
             onClick={() => onChange(t.id)}
-            className={`relative min-h-[40px] px-3 flex items-center justify-center gap-1.5 text-[13px] whitespace-nowrap transition-colors ${scrollable ? '' : 'flex-1'} ${active ? 'text-ink-50 font-semibold' : 'text-ink-400 font-medium'}`}
+            className={`relative min-h-[40px] px-3 flex items-center justify-center gap-1.5 text-[12px] uppercase italic tracking-wide whitespace-nowrap transition-colors ${scrollable ? '' : 'flex-1'} ${active ? 'text-ink-50 font-extrabold' : 'text-ink-400 font-bold'}`}
           >
             {I && <I size={15} strokeWidth={active ? 2.4 : 2} aria-hidden="true" />}
             {t.label}
             {t.count != null && <span className="text-[11px] text-ink-500 tabular-nums">{t.count}</span>}
-            <span className={`absolute left-2 right-2 -bottom-px h-0.5 rounded-full transition-colors ${active ? 'bg-volt-500' : 'bg-transparent'}`} aria-hidden="true" />
+            <span className={`skew-utr-bg absolute left-3 right-3 -bottom-px h-[3px] transition-opacity ${active ? 'opacity-100' : 'opacity-0'}`} style={{ '--skew-bg': '#307BBF' }} aria-hidden="true" />
           </button>
         );
       })}

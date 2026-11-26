@@ -34,45 +34,62 @@ module.exports = {
           900: 'rgb(var(--ink-900) / <alpha-value>)',
           950: 'rgb(var(--ink-950) / <alpha-value>)',
         },
-        // "volt" = accent de marque, aligné sur l'orange Strava (#FC4C02) : une
-        // seule couleur forte, utilisée avec parcimonie (CTA, onglet actif),
-        // jamais en néon/glow — plat et net.
+        // "volt" = accent de marque : bleu Étel du brand book UTR (#307bbf, légèrement assombri en 500
+        // pour tenir 5:1 sous texte blanc). Une seule couleur d'action : boutons, onglet actif, liens.
+        // Le nom « volt » est gardé pour ne toucher aucun composant (voir DESIGN.md).
         volt: {
-          50: '#FFF4EE',
-          100: '#FFE4D6',
-          200: '#FFC7AD',
-          300: '#FF9F72',
-          400: '#FD7A3D',
-          500: '#FC4C02',
-          600: '#E44500',
-          700: '#BD3900',
-          800: '#962E00',
-          900: '#7A2600',
-          950: '#431400',
+          50: '#EAF2FA',
+          100: '#D3E5F5',
+          200: '#A9CBE9',
+          300: '#7AB0DE',
+          400: '#4F93CC',
+          500: '#2C73B3',
+          600: '#245F96',
+          700: '#1D4D7A',
+          800: '#0C4270', // Étel F2
+          900: '#0A3558',
+          950: '#072640',
         },
-        // "flare" = voisin chaud du volt (utilisé uniquement dans les dégradés
-        // CTA existants) : très proche de volt pour que le dégradé reste quasi
-        // plat, jamais un second accent de couleur différente.
+        // "flare" = voisin foncé du volt, uniquement pour les dégradés de boutons.
         flare: {
-          400: '#FF8A50',
-          500: '#F03D00',
-          600: '#D63500',
+          400: '#3A86C8',
+          500: '#2A6CAA',
+          600: '#1F5A92',
         },
+        // Palette UTR (brand book V1, 10/2026) : forêt = repos / validation, terrain = effort / alerte,
+        // versions F2 = fonds sous texte blanc, crème = papier des écrans de lecture.
+        etel: { DEFAULT: '#307BBF', f2: '#0C4270' },
+        foret: { DEFAULT: '#566331', f2: '#3C441E', light: '#8DA55A' },
+        terrain: { DEFAULT: '#6E3D25', f2: '#472E1D', light: '#C9855F' },
+        creme: '#F5F1EA',
         ria: {
-          bg: '#F6F7F8',
+          bg: '#F5F1EA',
           surface: '#FFFFFF',
-          border: '#E4E6E8',
-          neon: '#FC4C02',
-          neonHover: '#E44500',
-          sub: '#565D67',
-          ocean: '#152249',
-          coral: '#FF4D80',
+          border: '#E2DCCE',
+          neon: '#2C73B3',
+          neonHover: '#245F96',
+          sub: '#6A655C',
+          ocean: '#0C4270',
+          coral: '#6E3D25',
         },
       },
       fontFamily: {
-        display: ['var(--font-display)', 'sans-serif'],
-        body: ['var(--font-body)', 'sans-serif'],
-        mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
+        display: ['var(--font-body)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        body: ['var(--font-body)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        // « mono » = chiffres et valeurs d'instrument : Technor (police des chiffres d'UTR)
+        mono: ['var(--font-technor)', 'var(--font-body)', 'ui-sans-serif', 'sans-serif'],
+        technor: ['var(--font-technor)', 'var(--font-body)', 'ui-sans-serif', 'sans-serif'],
+        comico: ['var(--font-comico)', 'ui-serif', 'Georgia', 'serif'],
+      },
+      // Formes : presque carrées comme les cartes d'UTR (la signature est l'inclinaison de 10°, voir globals.css)
+      borderRadius: {
+        sm: '2px',
+        DEFAULT: '3px',
+        md: '4px',
+        lg: '4px',
+        xl: '5px',
+        '2xl': '6px',
+        '3xl': '8px',
       },
       spacing: {
         'safe-b': 'env(safe-area-inset-bottom)',
@@ -82,13 +99,13 @@ module.exports = {
         tap: '44px',
       },
       boxShadow: {
-        // Ombres plates et discrètes façon carte Strava — plus de halo lumineux,
-        // juste assez de profondeur pour détacher un élément du fond gris clair.
-        glow: '0 1px 2px rgba(16,19,26,0.06), 0 4px 10px -4px rgba(16,19,26,0.10)',
-        'glow-sm': '0 1px 2px rgba(16,19,26,0.08)',
+        // Profondeur plate et chaude (teinte crème/noir) : décalage vertical + flou, jamais de halo coloré.
+        glow: '0 1px 2px rgba(20,20,18,0.10), 0 6px 14px -6px rgba(20,20,18,0.22)',
+        'glow-sm': '0 1px 2px rgba(20,20,18,0.12)',
       },
       backgroundImage: {
-        'tri-spectrum': 'linear-gradient(90deg, #22D3EE 0%, #FBBF24 50%, #34D399 100%)',
+        // Liseré 3 disciplines : natation Étel, course forêt, vélo terrain (palette UTR)
+        'tri-spectrum': 'linear-gradient(90deg, #307BBF 0%, #6B8C30 50%, #8B4E2A 100%)',
       },
     },
   },

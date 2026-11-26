@@ -19,16 +19,19 @@ import { POWER_CURVE_DURATIONS, POWER_CURVE_LABELS, formatDuration } from '../li
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
 const C = {
-  card: '#FFFFFF',
-  border: '#E4E6E8',
-  page: '#F6F7F8',
-  textPrimary: '#14161C',
-  textSecondary: '#565D67',
-  textMuted: '#6B7280',
-  volt: '#FC4C02',
-  voltLight: '#FFF4EE',
-  good: '#0F6E56',
-  goodBg: '#E1F5EE',
+  // Écran « blanc » d'origine rendu sensible au thème : tout vient des variables de globals.css
+  // (papier crème / cartes blanches en clair, noir UTR en sombre).
+  card: 'rgb(var(--ink-900))',
+  border: 'rgb(var(--ink-800))',
+  page: 'rgb(var(--ink-950))',
+  textPrimary: 'rgb(var(--ink-50))',
+  textSecondary: 'rgb(var(--ink-300))',
+  textMuted: 'rgb(var(--ink-500))',
+  volt: '#2C73B3', // fond de bouton (texte blanc)
+  voltText: 'rgb(var(--focus))', // texte et liens bleus : lisible en clair comme en sombre
+  voltLight: 'rgb(var(--focus) / 0.12)',
+  good: 'rgb(var(--c-good))',
+  goodBg: 'rgb(var(--c-good) / 0.14)'
 };
 
 function fmtDate(d) {
@@ -126,7 +129,7 @@ export default function PerformanceRecords({ session, profile, onProfileChange, 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <button onClick={refresh} disabled={loading} style={{ fontSize: 12.5, fontWeight: 500, color: C.volt, background: C.voltLight, border: 'none', borderRadius: 8, padding: '7px 12px', cursor: 'pointer', opacity: loading ? 0.6 : 1 }}>
+        <button onClick={refresh} disabled={loading} style={{ fontSize: 12.5, fontWeight: 500, color: C.voltText, background: C.voltLight, border: 'none', borderRadius: 8, padding: '7px 12px', cursor: 'pointer', opacity: loading ? 0.6 : 1 }}>
           {loading ? 'Calcul…' : '↻ Recalculer maintenant'}
         </button>
         {/* Depuis pages/api/strava/auto-sync.js (cron horaire) : les activités se synchronisent
@@ -153,7 +156,7 @@ export default function PerformanceRecords({ session, profile, onProfileChange, 
               <Bar data={chartData} options={{
                 responsive: true, maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true, ticks: { color: C.textMuted }, grid: { color: 'rgba(16,19,26,0.08)' } }, x: { ticks: { color: C.textMuted }, grid: { display: false } } },
+                scales: { y: { beginAtZero: true, ticks: { color: '#8A8478' }, grid: { color: 'rgba(128,124,114,0.2)' } }, x: { ticks: { color: C.textMuted }, grid: { display: false } } },
               }} />
             </div>
           ) : (

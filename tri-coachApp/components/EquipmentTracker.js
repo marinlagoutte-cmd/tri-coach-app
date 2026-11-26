@@ -40,27 +40,28 @@ import { isTrackedPart, partWear, partGuide, formatMonths, missingBikeParts, leg
 import { insertWithFallback, updateWithFallback, EQUIPMENT_OPTIONAL_COLUMNS } from '../lib/supabaseFallback';
 
 const C = {
-  card: '#FFFFFF',
-  border: '#E4E6E8',
-  page: '#F6F7F8',
-  textPrimary: '#14161C',
-  textSecondary: '#565D67',
-  // Gris plus foncé que l'ancien (#A5AAB0, contraste ~2.4:1 sur blanc — illisible pour
-  // du texte courant). #6B7280 tient ~4.6:1 sur blanc, conforme WCAG AA.
-  textMuted: '#6B7280',
-  volt: '#FC4C02',
-  voltLight: '#FFF4EE',
-  good: '#0F6E56',
-  goodBg: '#E1F5EE',
-  warn: '#854F0B',
-  warnBg: '#FAEEDA',
-  bad: '#993C1D',
-  badBg: '#FAECE7',
+  // Écran « blanc » d'origine rendu sensible au thème : tout vient des variables de globals.css
+  // (papier crème / cartes blanches en clair, noir UTR en sombre).
+  card: 'rgb(var(--ink-900))',
+  border: 'rgb(var(--ink-800))',
+  page: 'rgb(var(--ink-950))',
+  textPrimary: 'rgb(var(--ink-50))',
+  textSecondary: 'rgb(var(--ink-300))',
+  textMuted: 'rgb(var(--ink-500))',
+  volt: '#2C73B3', // fond de bouton (texte blanc)
+  voltText: 'rgb(var(--focus))', // texte et liens bleus : lisible en clair comme en sombre
+  voltLight: 'rgb(var(--focus) / 0.12)',
+  good: 'rgb(var(--c-good))',
+  goodBg: 'rgb(var(--c-good) / 0.14)',
+  warn: 'rgb(var(--c-warn))',
+  warnBg: 'rgb(var(--c-warn) / 0.14)',
+  bad: 'rgb(var(--c-bad))',
+  badBg: 'rgb(var(--c-bad) / 0.12)',
 };
 
 // Champs de saisie : l'écran a ses propres couleurs (cartes blanches) ; sans couleur explicite,
 // un champ héritait du texte CLAIR du thème sombre de l'app → blanc sur blanc (retour athlète).
-const INPUT = { color: C.textPrimary, background: '#FFFFFF', colorScheme: 'light' };
+const INPUT = { color: C.textPrimary, background: 'rgb(var(--ink-950))' };
 // Textes explicatifs justifiés, avec césure française pour éviter les grands blancs.
 const JUSTIFY = { textAlign: 'justify', hyphens: 'auto', WebkitHyphens: 'auto' };
 
@@ -368,7 +369,7 @@ function NameField({ value, onSave }) {
         style={{ ...INPUT, fontSize: 13, padding: '4px 7px', border: `1px solid ${C.border}`, borderRadius: 6, minWidth: 120 }} autoFocus
         onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim()) { onSave(draft.trim()); setEditing(false); } if (e.key === 'Escape') setEditing(false); }} />
       <button onClick={() => { if (draft.trim()) { onSave(draft.trim()); setEditing(false); } }}
-        style={{ fontSize: 12, color: C.volt, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}>ok</button>
+        style={{ fontSize: 12, color: C.voltText, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}>ok</button>
       <button onClick={() => setEditing(false)} style={{ fontSize: 12, color: C.textMuted, background: 'none', border: 'none', cursor: 'pointer' }}>annuler</button>
     </span>
   );
@@ -458,7 +459,7 @@ function KmField({ value, onSave }) {
       <input type="number" value={draft} onChange={(e) => setDraft(e.target.value)}
         style={{ ...INPUT, width: 70, fontSize: 12, padding: '3px 6px', border: `1px solid ${C.border}`, borderRadius: 6 }} autoFocus />
       <button onClick={() => { onSave(Number(draft) || 0); setEditing(false); }}
-        style={{ fontSize: 12, color: C.volt, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}>ok</button>
+        style={{ fontSize: 12, color: C.voltText, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}>ok</button>
       <button onClick={() => setEditing(false)} style={{ fontSize: 12, color: C.textMuted, background: 'none', border: 'none', cursor: 'pointer' }}>annuler</button>
     </span>
   );
@@ -505,7 +506,7 @@ function LifespanField({ value, onSave }) {
         style={{ ...INPUT, width: 80, fontSize: 12, padding: '3px 6px', border: `1px solid ${C.border}`, borderRadius: 6 }} autoFocus />
       <span>km</span>
       <button onClick={() => { onSave(Math.max(0, Number(draft) || 0)); setEditing(false); }}
-        style={{ fontSize: 12, color: C.volt, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}>ok</button>
+        style={{ fontSize: 12, color: C.voltText, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}>ok</button>
       <button onClick={() => setEditing(false)} style={{ fontSize: 12, color: C.textMuted, background: 'none', border: 'none', cursor: 'pointer' }}>annuler</button>
     </span>
   );
@@ -829,7 +830,7 @@ export default function EquipmentTracker({ session }) {
   if (view.level === 'list') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <button onClick={handleSync} disabled={syncing} style={{ alignSelf: 'flex-start', fontSize: 12.5, fontWeight: 500, color: C.volt, background: C.voltLight, border: 'none', borderRadius: 8, padding: '7px 12px', cursor: 'pointer', opacity: syncing ? 0.6 : 1 }}>
+        <button onClick={handleSync} disabled={syncing} style={{ alignSelf: 'flex-start', fontSize: 12.5, fontWeight: 500, color: C.voltText, background: C.voltLight, border: 'none', borderRadius: 8, padding: '7px 12px', cursor: 'pointer', opacity: syncing ? 0.6 : 1 }}>
           {syncing ? 'Synchronisation…' : 'Actualiser depuis Strava'}
         </button>
 
@@ -1009,7 +1010,7 @@ export default function EquipmentTracker({ session }) {
                   <KmField value={comp.cost_eur || 0} onSave={(v) => saveCost(comp, v)} />
                 </div>
                 <ComponentHistory componentId={comp.id} />
-                <button onClick={() => markChanged(comp)} style={{ alignSelf: 'flex-start', fontSize: 12.5, fontWeight: 500, color: C.volt, background: C.voltLight, border: 'none', borderRadius: 8, padding: '7px 12px', cursor: 'pointer' }}>
+                <button onClick={() => markChanged(comp)} style={{ alignSelf: 'flex-start', fontSize: 12.5, fontWeight: 500, color: C.voltText, background: C.voltLight, border: 'none', borderRadius: 8, padding: '7px 12px', cursor: 'pointer' }}>
                   + Marquer comme changées aujourd'hui
                 </button>
               </div>

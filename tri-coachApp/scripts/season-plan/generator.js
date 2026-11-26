@@ -14,7 +14,7 @@
 //   - dimanche repos complet (sauf jour de course) ; 15 séances en semaine de charge/décharge ;
 //   - natation 4×/semaine, jamais deux le même jour, ≥ 2500 m par séance (récupération
 //     comprise), éducatifs nommés et séries variées dans chaque séance, une séance longue ;
-//   - créneaux club à Bordeaux : natation mardi matin, mercredi midi, vendredi matin ; piste
+//   - créneaux club à Bordeaux : natation club mardi matin et vendredi matin (nage perso mercredi midi) ; piste
 //     le jeudi soir ;
 //   - cycle 3 semaines de charge / 1 de décharge ; affûtage avant les courses clés ;
 //   - intensité polarisée ; VO2max en 4×4 et intervalles à départ rapide ; double seuil

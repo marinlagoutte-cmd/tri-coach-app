@@ -18,9 +18,9 @@ import { STORAGE_KEYS, loadFromStorage, saveToStorage } from '../lib/storage';
 import { computeMultiRacePeriodization } from '../lib/periodization';
 
 const PRIORITY_META = {
-  A: { label: 'A — Objectif principal', color: '#FC4C02' },
-  B: { label: 'B — Préparation', color: '#FBBF24' },
-  C: { label: 'C — Découverte / forme', color: '#818CF8' },
+  A: { label: 'A — Objectif principal', color: '#307BBF' },
+  B: { label: 'B — Préparation', color: '#8DA55A' },
+  C: { label: 'C — Découverte / forme', color: '#C9855F' },
 };
 
 function newId() {

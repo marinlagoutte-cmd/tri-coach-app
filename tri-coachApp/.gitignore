@@ -1,0 +1,11 @@
+# dépendances et builds (régénérés par npm install / next build)
+node_modules/
+.next/
+out/
+# variables d'environnement locales (clés API) : ne jamais les publier
+.env*.local
+.env
+# divers
+.DS_Store
+*.log
+.vercel

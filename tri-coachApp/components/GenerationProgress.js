@@ -30,9 +30,9 @@ const STAGES = {
 const EXPECTED_S = { plan: 100, week: 60 };
 // Parcours : natation 0-20 %, vélo 20-70 %, course 70-100 % (repères visuels).
 const LEGS = [
-  { until: 20, Icon: Waves, color: '#06B6D4', name: 'Natation' },
-  { until: 70, Icon: Bike, color: '#F59E0B', name: 'Vélo' },
-  { until: 101, Icon: Footprints, color: '#10B981', name: 'Course' },
+  { until: 20, Icon: Waves, color: '#307BBF', name: 'Natation' },
+  { until: 70, Icon: Bike, color: '#C9855F', name: 'Vélo' },
+  { until: 101, Icon: Footprints, color: '#8DA55A', name: 'Course' },
 ];
 
 export function estimatedProgress(elapsedS, expectedS) {
@@ -70,7 +70,7 @@ export default function GenerationProgress({ kind = 'plan', title }) {
             <div
               className="absolute inset-0 rounded-full transition-[clip-path] duration-300"
               style={{
-                background: 'linear-gradient(90deg, #06B6D4 0%, #06B6D4 20%, #F59E0B 20%, #F59E0B 70%, #10B981 70%, #10B981 100%)',
+                background: 'linear-gradient(90deg, #307BBF 0%, #307BBF 20%, #C9855F 20%, #C9855F 70%, #8DA55A 70%, #8DA55A 100%)',
                 clipPath: `inset(0 ${100 - progress}% 0 0 round 999px)`,
               }}
             />

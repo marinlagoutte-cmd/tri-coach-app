@@ -16,17 +16,22 @@ const Card = ({ children, className = '' }) => (
 const Badge = ({ children, color }) => (
   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase font-mono ${color}`}>{children}</span>
 );
-const BIKE = 'bg-amber-950/60 border-amber-800 text-amber-400';
-const RUN = 'bg-emerald-950/60 border-emerald-800 text-emerald-400';
-const SWIM = 'bg-cyan-950/60 border-cyan-800 text-cyan-400';
+const BIKE = 'bg-terrain/15 border-terrain/40 text-terrain dark:text-terrain-light';
+const RUN = 'bg-foret/15 border-foret/40 text-foret dark:text-foret-light';
+const SWIM = 'bg-etel/15 border-etel/40 text-volt-600 dark:text-volt-300';
 
 function StepVisual({ visual }) {
   switch (visual) {
     case 'welcome':
       return (
         <div className="flex flex-col items-center gap-3 py-4">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-volt-500 to-flare-500 flex items-center justify-center font-black text-xl text-white shadow-glow-sm">TC</div>
-          <div className="flex gap-2 text-2xl" aria-hidden="true"><span>🏊</span><span>🚴</span><span>🏃</span></div>
+          <div className="flex items-center gap-2" aria-hidden="true">
+            <span className="text-[34px] leading-none font-extrabold italic uppercase tracking-tight text-ink-50">Tri</span>
+            <span className="skew-utr-bg [--skew-bg:#2C73B3] px-4 py-2 text-[34px] leading-none font-extrabold italic uppercase tracking-tight text-white">Coach</span>
+          </div>
+          <div className="flex gap-2" aria-hidden="true">
+            <span className="w-8 h-1.5 bg-etel" /><span className="w-8 h-1.5 bg-terrain" /><span className="w-8 h-1.5 bg-foret" />
+          </div>
         </div>
       );
     case 'today':

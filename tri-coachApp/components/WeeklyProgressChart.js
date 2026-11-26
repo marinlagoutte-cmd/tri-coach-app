@@ -37,7 +37,7 @@ export default function WeeklyProgressChart({ activities = [] }) {
 
   const series = computeWeeklySportSeries(activities, { weeks: 12, sportFilter, metric });
 
-  const accentColor = '#FC4C02'; // orange Strava, cohérent avec le bloc Réglages > Strava déjà dans l'app
+  const accentColor = '#307BBF'; // bleu Étel de la marque (le orange reste réservé à tout ce qui est Strava)
 
   const data = {
     labels: series.labels,

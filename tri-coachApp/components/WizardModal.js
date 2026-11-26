@@ -44,11 +44,11 @@ const TRIATHLON_FORMAT_DISTANCES = {
 // maintenant affichés UN À LA FOIS (gros champ, onglets pour changer de discipline) via
 // TRI_TIME_FIELDS + activeTriField ci-dessous, plutôt qu'en grille serrée.
 const TRI_TIME_FIELDS = [
-  { key: 'swim', short: 'Nat', label: 'Natation', icon: '🏊', placeholder: 'ex: 00:30', color: 'text-cyan-400', hasAllure: true },
+  { key: 'swim', short: 'Nat', label: 'Natation', icon: '🏊', placeholder: 'ex: 00:30', color: 'text-volt-500', hasAllure: true },
   { key: 'transition_t1', short: 'T1', label: 'Transition 1 (T1)', icon: '🔄', placeholder: 'ex: 00:02', color: 'text-ink-400', hasAllure: false },
-  { key: 'bike', short: 'Vélo', label: 'Vélo', icon: '🚴', placeholder: 'ex: 01:15', color: 'text-amber-400', hasAllure: true },
+  { key: 'bike', short: 'Vélo', label: 'Vélo', icon: '🚴', placeholder: 'ex: 01:15', color: 'text-terrain dark:text-terrain-light', hasAllure: true },
   { key: 'transition_t2', short: 'T2', label: 'Transition 2 (T2)', icon: '🔄', placeholder: 'ex: 00:01', color: 'text-ink-400', hasAllure: false },
-  { key: 'run', short: 'Course', label: 'Course à pied', icon: '🏃', placeholder: 'ex: 00:45', color: 'text-emerald-400', hasAllure: true },
+  { key: 'run', short: 'Course', label: 'Course à pied', icon: '🏃', placeholder: 'ex: 00:45', color: 'text-foret dark:text-foret-light', hasAllure: true },
 ];
 
 export default function WizardModal({ isOpen, onClose, onComplete, submitting = false, submitError = null, onImportSeasonPlan = null }) {
@@ -570,7 +570,7 @@ export default function WizardModal({ isOpen, onClose, onComplete, submitting = 
                         retrouve la densité d'origine à partir de sm: (tablette/desktop). */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono">
                       <div className="flex sm:block items-center gap-2 bg-ink-950 sm:bg-transparent border sm:border-0 border-ink-800 rounded-xl p-2 sm:p-0">
-                        <span className="text-xs text-cyan-400 w-16 sm:w-auto shrink-0 sm:block sm:mb-0.5">🏊 Nat</span>
+                        <span className="text-xs text-volt-500 w-16 sm:w-auto shrink-0 sm:block sm:mb-0.5">🏊 Nat</span>
                         <input
                           type="number"
                           inputMode="decimal"
@@ -581,7 +581,7 @@ export default function WizardModal({ isOpen, onClose, onComplete, submitting = 
                         />
                       </div>
                       <div className="flex sm:block items-center gap-2 bg-ink-950 sm:bg-transparent border sm:border-0 border-ink-800 rounded-xl p-2 sm:p-0">
-                        <span className="text-xs text-amber-400 w-16 sm:w-auto shrink-0 sm:block sm:mb-0.5">🚴 Vélo</span>
+                        <span className="text-xs text-terrain dark:text-terrain-light w-16 sm:w-auto shrink-0 sm:block sm:mb-0.5">🚴 Vélo</span>
                         <input
                           type="number"
                           inputMode="decimal"
@@ -592,7 +592,7 @@ export default function WizardModal({ isOpen, onClose, onComplete, submitting = 
                         />
                       </div>
                       <div className="flex sm:block items-center gap-2 bg-ink-950 sm:bg-transparent border sm:border-0 border-ink-800 rounded-xl p-2 sm:p-0">
-                        <span className="text-xs text-emerald-400 w-16 sm:w-auto shrink-0 sm:block sm:mb-0.5">🏃 Course</span>
+                        <span className="text-xs text-foret dark:text-foret-light w-16 sm:w-auto shrink-0 sm:block sm:mb-0.5">🏃 Course</span>
                         <input
                           type="number"
                           inputMode="decimal"
