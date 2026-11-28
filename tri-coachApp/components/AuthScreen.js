@@ -39,7 +39,7 @@ export default function AuthScreen({ onSkip }) {
           type="button"
           onClick={handleGoogleLogin}
           disabled={loading}
-          className="w-full bg-white text-ink-50 font-bold text-sm rounded-xl py-3 flex items-center justify-center gap-2.5 disabled:opacity-60 active:scale-[0.98] transition-all"
+          className="w-full bg-white text-neutral-900 font-bold text-sm rounded-xl py-3 flex items-center justify-center gap-2.5 disabled:opacity-60 active:scale-[0.98] transition-all"
         >
           <svg width="18" height="18" viewBox="0 0 48 48">
             <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l6-6C34.3 5.5 29.4 3.5 24 3.5 12.7 3.5 3.5 12.7 3.5 24S12.7 44.5 24 44.5 44.5 35.3 44.5 24c0-1.2-.1-2.4-.3-3.5z" />
