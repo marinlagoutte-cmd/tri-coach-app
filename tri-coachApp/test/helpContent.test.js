@@ -21,9 +21,9 @@ describe('contenu de l\'aide', () => {
   it('une astuce pour chaque onglet, pour le Profil (photo) et pour les Outils (bouton central)', () => {
     const src = fs.readFileSync('pages/index.js', 'utf8');
     const tabs = [...src.slice(src.indexOf('const TABS = ['), src.indexOf('];', src.indexOf('const TABS = ['))).matchAll(/id: '([^']+)'/g)].map((m) => m[1]);
-    expect(tabs).toEqual(['today', 'calendar', 'objective', 'chat']);
+    expect(tabs).toEqual(['today', 'calendar', 'objective', 'progress']);
     // Profil (photo en haut à droite) et Outils (bouton central) ont aussi leur astuce.
-    [...tabs, 'profile', 'tools'].forEach((t) => expect(TAB_TIPS[t], t).toBeTruthy());
+    [...tabs, 'chat', 'profile', 'tools'].forEach((t) => expect(TAB_TIPS[t], t).toBeTruthy());
     expect(TAB_TIPS.profile).toContain('ta photo en haut à droite');
   });
   it('visite guidée : étapes uniques, texte court (lisible sur téléphone)', () => {

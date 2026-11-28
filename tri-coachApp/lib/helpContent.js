@@ -136,7 +136,7 @@ export const TOUR_STEPS = [
     text: "Échauffement, corps de séance, retour au calme, avec des cibles chiffrées tirées de TES zones. Après la séance, touche « Valider la séance » et donne ton ressenti : c'est ce qui permet au coach d'ajuster la suite.",
   },
   {
-    id: 'coach', visual: 'coach', tab: 'Coach', title: 'Parle à ton coach',
+    id: 'coach', visual: 'coach', tab: 'Bulle en haut, à côté de ta photo', title: 'Parle à ton coach',
     text: "Écris avec tes mots : fatigue, douleur, imprévu, question. « Je n'ai qu'une heure jeudi », « décale ma sortie longue à dimanche »… Le coach modifie le plan et t'explique ce qu'il a changé.",
   },
   {
@@ -164,7 +164,8 @@ export const TOUR_STEPS = [
 export const TAB_TIPS = {
   today: "Ton point de départ chaque jour : la séance du jour, demain, et les séances passées à confirmer. Touche une séance pour voir son détail.",
   calendar: "Ta semaine en cours et la suivante. Glisse pour voir tous les jours, ouvre « Détails de la semaine » pour les consignes, touche une séance pour ouvrir sa feuille. Filtre par sport avec TOUT / SWIM (natation) / BIKE (vélo) / RUN (course).",
-  chat: "Parle au coach comme à un entraîneur : fatigue, douleur, imprévu, question. Il peut modifier ton plan et t'explique ce qu'il change.",
+  chat: "Le coach s'ouvre avec la bulle en haut, à côté de ta photo. Parle-lui comme à un entraîneur : fatigue, douleur, imprévu, question. Il peut modifier ton plan et t'explique ce qu'il change.",
+  progress: "Ta progression d'après tes sorties Strava : forme, fatigue et fraîcheur, volume de chaque semaine et tableau de bord. Touche un graphe pour lire les valeurs d'un jour ou d'une semaine.",
   objective: "Ta saison : phases, date de l'objectif et « Réglages du plan » (jours de repos, temps disponible, cycle, priorités). Modifiables à tout moment.",
   profile: "Ton profil s'ouvre en touchant ta photo en haut à droite. Tes mesures (VMA, FTP, CSS, FC) et tes zones : plus elles sont justes, plus tes allures le sont. Touche ✏️ pour modifier une valeur, « ? » pour une explication.",
   tools: "Les outils s'ouvrent depuis le bouton outils au centre de la barre du bas. Fais défiler les onglets pour passer de l'un à l'autre.",

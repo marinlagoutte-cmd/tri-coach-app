@@ -29,9 +29,9 @@ const DICT = {
     es: { newPlan: 'Nuevo', newPlanFull: 'Nuevo plan', deletePlanTitle: 'Eliminar el plan actual', confirmNewPlan: 'Crear un nuevo plan reemplazará y borrará tu plan actual. ¿Continuar?', confirmDeletePlan: '¿Eliminar tu plan actual? Podrás seguir usando el resto de la app (perfil, nutrición, clima…), pero no se generará ningún plan nuevo automáticamente.', login: 'Iniciar sesión', account: 'Conectado como {{email}} — toca para abrir el menú de la cuenta' },
   },
   tabs: {
-    fr: { today: "Aujourd'hui", tools: 'Outils', nutrition: 'Nutrition', calendar: 'Calendrier', objective: 'Objectif', weather: 'Météo', profile: 'Profil', chat: 'Coach Chat' },
-    en: { today: "Today", tools: 'Tools', nutrition: 'Nutrition', calendar: 'Calendar', objective: 'Goal', weather: 'Weather', profile: 'Profile', chat: 'Coach Chat' },
-    es: { today: "Hoy", tools: 'Herramientas', nutrition: 'Nutrición', calendar: 'Calendario', objective: 'Objetivo', weather: 'Clima', profile: 'Perfil', chat: 'Chat Coach' },
+    fr: { today: "Aujourd'hui", tools: 'Outils', nutrition: 'Nutrition', calendar: 'Calendrier', objective: 'Objectif', weather: 'Météo', profile: 'Profil', chat: 'Coach Chat', progress: 'Progression' },
+    en: { today: "Today", tools: 'Tools', nutrition: 'Nutrition', calendar: 'Calendar', objective: 'Goal', weather: 'Weather', profile: 'Profile', chat: 'Coach Chat', progress: 'Progress' },
+    es: { today: "Hoy", tools: 'Herramientas', nutrition: 'Nutrición', calendar: 'Calendario', objective: 'Objetivo', weather: 'Clima', profile: 'Perfil', chat: 'Chat Coach', progress: 'Progreso' },
   },
   // Sous-onglet de l'onglet Outils sans équivalent dans `tabs` ci-dessus : Pression pneus.
   tools: {

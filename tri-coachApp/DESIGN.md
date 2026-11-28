@@ -120,7 +120,7 @@ Source : `~/Documents/Claude Code/UTR/site-web/app/globals.css` et `app/fonts/`.
 - **Inter** (400–800, normal et italique) pour tout le texte. Titres `h1`–`h3` et `.font-display` : 800 italique capitales (écriture des titres d'UTR), interlettrage 0.
 - **Technor** (`font-technor`, aussi derrière `font-mono`) pour les chiffres et valeurs d'instrument : durée, watts, allure courte, jours restants. Les valeurs de plus de 9 caractères (allures détaillées) restent en Inter 13 px.
 - **Comico** (`font-comico`) une seule fois par écran : le titre du jour sur « Aujourd'hui ». Jamais dans un bouton, une étiquette ou un tableau.
-- Base 14 px (`html`) ; échelle utilisée : 9 (libellés de la barre du bas), 10, 11 (étiquettes), 12, 13 (texte courant des cartes), 14, puis 17–20 (titres), 26 (Comico), 34 (visite guidée). Étiquettes en capitales italique, interlettrage jamais sous −0,04 em.
+- Base 14 px (`html`) ; échelle utilisée : 9 (libellés de la barre du bas), 10, 11 (étiquettes), 12, 13 (texte courant des cartes), 14, puis 17–20 (titres), 22 (croix de fermeture des feuilles), 26 (Comico), 28 (chiffre héros des cartes de Progression), 34 (visite guidée). Étiquettes en capitales italique, interlettrage jamais sous −0,04 em.
 
 ## Layout
 
@@ -141,6 +141,7 @@ Presque carré : 2 à 6 px sur les cartes, champs et feuilles ; pastilles rondes
 - **Onglets** : texte capitales italique, actif souligné par un parallélogramme de 3 px.
 - **Filtres** : étiquettes inclinées, actif bleu plein, inactif gris chaud.
 - **Feuilles** (détail de séance, réglages, wizard) : montent du bas, coins du haut de 8 px, titre en capitales italique.
+- **Progression** (`components/progress/`, d'après Strava Premium) : pile de cartes d'aperçu (toute la carte est un bouton : titre, chiffre héros en Technor 28 px + variation, mini-graphe, une phrase) qui ouvrent une feuille plein écran ; une seule période pour toutes les cartes (1S · 1M · 3M · 6M · Année · 1A) ; graphes au doigt (on touche n'importe où, curseur vertical, les chiffres héros suivent) ; variations en forêt si elles montent, neutres si elles baissent, jamais de rouge ; « Comment lire ce graphe » replié sous chaque graphe.
 
 ## Do's and Don'ts
 

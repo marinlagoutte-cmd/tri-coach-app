@@ -9,13 +9,11 @@ import InjuryJournal from '../components/InjuryJournal';
 import CycleTracker from '../components/CycleTracker';
 import TirePressureCalculator from '../components/TirePressureCalculator';
 import EquipmentTracker from '../components/EquipmentTracker';
-import PerformanceDashboard from '../components/PerformanceDashboard';
 import PerformanceRecords from '../components/PerformanceRecords';
 import NutritionPanel from '../components/NutritionPanel';
 import WeatherPanel from '../components/WeatherPanel';
 import ActivityDetail from '../components/ActivityDetail';
-import TrainingLoadChart from '../components/TrainingLoadChart';
-import WeeklyProgressChart from '../components/WeeklyProgressChart';
+import ProgressView from '../components/progress/ProgressView';
 import RaceCalendar from '../components/RaceCalendar';
 import SeasonGuide from '../components/SeasonGuide';
 import RoutePlanner from '../components/RoutePlanner';
@@ -53,7 +51,7 @@ import StickyAnchors, { ANCHOR_SECTION } from '../components/ui/StickyAnchors';
 import SectionTitle from '../components/ui/SectionTitle';
 import Disclosure from '../components/ui/Disclosure';
 import PhaseTimeline from '../components/PhaseTimeline';
-import { CircleHelp, Heart, TrendingUp, Trophy, RefreshCw, Flag, CirclePlus, Pencil, MessageSquareText, SendHorizontal } from 'lucide-react';
+import { CircleHelp, Heart, TrendingUp, Trophy, RefreshCw, Flag, CirclePlus, Pencil, MessageSquareText, SendHorizontal, MessageCircle } from 'lucide-react';
 import Stat from '../components/ui/Stat';
 import { SportDot } from '../components/ui/sport';
 import ProfileIdentityCard from '../components/ProfileIdentityCard';
@@ -73,8 +71,9 @@ const TABS = [
   { id: 'calendar', icon: '📅' },
   { id: 'objective', icon: '🎯' },
   // Le Profil n'est plus dans la barre du bas : on l'ouvre en touchant sa photo en haut à
-  // droite (demande de l'athlète).
-  { id: 'chat', icon: '💬' },
+  // droite (demande de l'athlète). Le Coach (chat) s'ouvre par la bulle en haut, à côté de la
+  // photo ; sa place dans la barre du bas est prise par la Progression (28/11/2026).
+  { id: 'progress', icon: '📈' },
 ];
 
 // Sous-onglets de l'onglet Outils (nutrition/météo/pression pneus) — état séparé
@@ -93,7 +92,7 @@ const TOOLS_SUB_TABS = ['guide', 'paces', 'nutrition', 'transitions', 'weather',
 // catégorie de données reste lisible sans avoir à tout faire défiler.
 const PROFILE_SUB_TABS = [
   { id: 'health', label: 'Santé', Icon: Heart },
-  { id: 'progress', label: 'Progression', Icon: TrendingUp },
+  // « Progression » est devenue un onglet de la barre du bas (activeTab === 'progress').
   { id: 'records', label: 'Records', Icon: Trophy },
 ];
 
@@ -544,13 +543,24 @@ export default function Home() {
     const { data, error } = await supabase
       .from('strava_activities')
       .select('*')
+      // Une année glissante (+ 5 semaines pour préchauffer la Fitness, lissée sur 42 jours) :
+      // l'onglet Progression propose des périodes jusqu'à « 1A » ; les 150 dernières sorties ne
+      // couvraient que ~4 mois. 1 000 = plafond d'une requête Supabase (≈ 2 ans à 9 sorties/sem.).
+      .gte('start_date', new Date(Date.now() - 400 * 86400000).toISOString())
       .order('start_date', { ascending: false })
-      // 150 (pas 40) : la courbe "Progression" (WeeklyProgressChart) et la charge d'entraînement
-      // (TrainingLoadChart, fenêtre CTL de 42 jours) veulent 12 semaines d'historique complètes —
-      // 40 activités ne suffisent plus dès qu'on dépasse ~3-4 séances/semaine en moyenne.
-      .limit(150);
+      .limit(1000);
     if (!error && data) setStravaActivities(data);
   };
+
+  // Développement local seulement (code retiré du build de production) : sans Supabase, on peut
+  // charger un jeu de sorties de test déposé dans localStorage.tri_dev_strava_activities.
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'production' || isSupabaseConfigured) return;
+    try {
+      const raw = localStorage.getItem('tri_dev_strava_activities');
+      if (raw) setStravaActivities(JSON.parse(raw));
+    } catch { /* jeu de test absent ou illisible : rien à afficher */ }
+  }, []);
 
   useEffect(() => {
     refreshStravaActivities();
@@ -1322,6 +1332,20 @@ export default function Home() {
               {t('header.login')}
             </button>
           )}
+          {/* Coach (chat) : sorti de la barre du bas, placé entre l'aide et la photo. */}
+          <button
+            type="button"
+            onClick={() => { setQuickOpen(false); setActiveTab('chat'); }}
+            aria-label="Coach"
+            aria-current={activeTab === 'chat' ? 'page' : undefined}
+            title="Coach"
+            className={`w-[36px] h-[36px] rounded-full border flex items-center justify-center shrink-0 ${
+              activeTab === 'chat' ? 'bg-volt-500 border-volt-500 text-white' : 'bg-ink-950 border-ink-800 text-ink-300'
+            }`}
+          >
+            <MessageCircle size={19} strokeWidth={2} aria-hidden="true" />
+          </button>
+
           {/* Notifications et réglages sont dans le Profil (appui sur la photo). */}
           <button
             type="button"
@@ -1691,18 +1715,6 @@ export default function Home() {
                 </>
               )}
 
-              {/* Progression & charge d'entraînement — déplacé depuis l'onglet Objectif : ces
-                  graphes (charge/forme réelle + volume hebdo) parlent du suivi de la
-                  progression au quotidien, pas de l'objectif/course en lui-même, donc leur
-                  place naturelle est l'onglet Profil avec le reste du tableau de bord. */}
-              {profileSubTab === 'progress' && (
-                <>
-                  <TrainingLoadChart activities={stravaActivities} profile={profile} workouts={workouts} />
-                  <WeeklyProgressChart activities={stravaActivities} />
-                  <PerformanceDashboard profile={profile} workouts={workouts} feedbackHistory={feedbackHistory} sportType={sportType} stravaActivities={stravaActivities} onPaceZonesChange={handlePaceZonesChange} />
-                </>
-              )}
-
               {/* Records — déplacé depuis l'onglet Outils (voir TOOLS_SUB_TABS plus haut) :
                   c'est une donnée de suivi de l'athlète dans le temps, à sa place naturelle
                   aux côtés de Santé et Progression. */}
@@ -1711,6 +1723,21 @@ export default function Home() {
               )}
             </div>
           </div>
+        )}
+
+        {/* ONGLET PROGRESSION — dans la barre du bas depuis le 28/11/2026 (ex-sous-onglet du
+            Profil) : charge et forme réelles, volume hebdomadaire, tableau de bord. */}
+        {activeTab === 'progress' && (
+          <ProgressView
+            activities={stravaActivities}
+            profile={profile}
+            workouts={workouts}
+            feedbackHistory={feedbackHistory}
+            sportType={sportType}
+            races={seasonPlan?.races || []}
+            onPaceZonesChange={handlePaceZonesChange}
+            onSelectActivity={setSelectedActivity}
+          />
         )}
 
         {/* ONGLET CHAT */}
@@ -1867,7 +1894,7 @@ export default function Home() {
       <BottomNav
         activeTab={activeTab}
         onChange={(tab) => { setQuickOpen(false); setActiveTab(tab); }}
-        labels={{ today: t('tabs.today'), calendar: t('tabs.calendar'), objective: t('tabs.objective'), chat: t('tabs.chat') }}
+        labels={{ today: t('tabs.today'), calendar: t('tabs.calendar'), objective: t('tabs.objective'), progress: t('tabs.progress') }}
         actionsOpen={quickOpen}
         onToggleActions={() => setQuickOpen((o) => !o)}
       />

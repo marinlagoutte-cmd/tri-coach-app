@@ -23,7 +23,7 @@ Un plan de saison importable séance par séance (fichier JSON), un guide de sai
 
 ## Capabilities and Constraints
 - Next.js 14 (pages router) + Tailwind 3 ; thème clair/sombre par variables CSS ; PWA (service worker généré par `scripts/generate-sw.js`).
-- Onglets du bas : Aujourd'hui, Calendrier, Objectif, Coach ; Profil par la photo en haut à droite ; Outils par le bouton central (icône clé à molette : guide saison, allures, matériel de course, météo, nutrition, parcours, pression des pneus, mes équipements).
+- Onglets du bas : Aujourd'hui, Calendrier, Objectif, Progression ; Coach par la bulle en haut (entre l'aide et la photo) ; Profil par la photo en haut à droite ; Outils par le bouton central (icône clé à molette : guide saison, allures, matériel de course, météo, nutrition, parcours, pression des pneus, mes équipements).
 - Rien d'inventé : pas de texte, de chiffre ou de fonction nouvelle sans accord de Marin.
 - À décider plus tard : publier la nouvelle DA à tous les athlètes ou seulement à Marin.
 

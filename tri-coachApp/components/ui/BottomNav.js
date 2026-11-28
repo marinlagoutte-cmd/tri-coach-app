@@ -1,13 +1,14 @@
 // components/ui/BottomNav.js — barre du bas pleine largeur (noire en sombre, crème en clair), façon barre
 // d'inscription du site UTR : onglet actif repéré par un parallélogramme incliné de 10° au-dessus de l'icône,
 // libellés en italique capitales, bouton central d'actions rapides en parallélogramme bleu Étel.
-import { House, CalendarDays, Target, MessageCircle, Wrench, X } from 'lucide-react';
+import { House, CalendarDays, Target, TrendingUp, Wrench, X } from 'lucide-react';
 
+// Le Coach (chat) n'est plus dans la barre : il s'ouvre par la bulle de l'en-tête (pages/index.js).
 const ITEMS = {
   today: { Icon: House, key: 'today' },
   calendar: { Icon: CalendarDays, key: 'calendar' },
   objective: { Icon: Target, key: 'objective' },
-  chat: { Icon: MessageCircle, key: 'chat' },
+  progress: { Icon: TrendingUp, key: 'progress' },
 };
 
 function NavItem({ id, label, active, onClick }) {
@@ -47,7 +48,7 @@ export default function BottomNav({ activeTab, onChange, labels, actionsOpen, on
           </button>
         </div>
         <NavItem id="objective" label={labels.objective} active={activeTab === 'objective'} onClick={() => onChange('objective')} />
-        <NavItem id="chat" label={labels.chat} active={activeTab === 'chat'} onClick={() => onChange('chat')} />
+        <NavItem id="progress" label={labels.progress} active={activeTab === 'progress'} onClick={() => onChange('progress')} />
       </div>
     </nav>
   );
