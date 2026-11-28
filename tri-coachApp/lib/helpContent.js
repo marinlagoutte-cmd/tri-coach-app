@@ -148,8 +148,8 @@ export const TOUR_STEPS = [
     text: "Touche ta photo en haut à droite pour ouvrir ton profil (photo, mesures, santé, records). VMA, FTP, CSS, fréquences cardiaques : plus elles sont justes, plus tes allures le sont. Inconnues ? Le coach te proposera des tests.",
   },
   {
-    id: 'tools', visual: 'tools', tab: 'Bouton + au centre', title: 'Actions rapides et outils',
-    text: "Le bouton + au centre de la barre du bas ouvre la séance du jour, le coach, et les outils : allures & chronos, checklist de course, météo, nutrition, parcours, pression des pneus, matériel.",
+    id: 'tools', visual: 'tools', tab: 'Bouton outils au centre', title: 'Les outils',
+    text: "Le bouton outils au centre de la barre du bas ouvre le guide de saison, allures & chronos, matériel de course (triathlon ou trail), météo, nutrition (triathlon ou trail, avec le plan de ravitos), parcours, pression des pneus et mes équipements.",
   },
   {
     id: 'strava', visual: 'strava', title: 'Strava (conseillé)',
@@ -163,11 +163,11 @@ export const TOUR_STEPS = [
 
 export const TAB_TIPS = {
   today: "Ton point de départ chaque jour : la séance du jour, demain, et les séances passées à confirmer. Touche une séance pour voir son détail.",
-  calendar: "Ta semaine en cours et la suivante. Glisse pour voir tous les jours, touche une séance pour ouvrir sa feuille. Filtre par sport avec TOUT / SWIM (natation) / BIKE (vélo) / RUN (course).",
+  calendar: "Ta semaine en cours et la suivante, un jour par ligne. Ouvre « Détails de la semaine » pour les consignes, touche une séance pour ouvrir sa feuille. Filtre par sport avec TOUT / SWIM (natation) / BIKE (vélo) / RUN (course).",
   chat: "Parle au coach comme à un entraîneur : fatigue, douleur, imprévu, question. Il peut modifier ton plan et t'explique ce qu'il change.",
   objective: "Ta saison : phases, date de l'objectif et « Réglages du plan » (jours de repos, temps disponible, cycle, priorités). Modifiables à tout moment.",
   profile: "Ton profil s'ouvre en touchant ta photo en haut à droite. Tes mesures (VMA, FTP, CSS, FC) et tes zones : plus elles sont justes, plus tes allures le sont. Touche ✏️ pour modifier une valeur, « ? » pour une explication.",
-  tools: "Les outils s'ouvrent depuis le bouton + au centre de la barre du bas. Fais défiler les onglets pour passer de l'un à l'autre.",
+  tools: "Les outils s'ouvrent depuis le bouton outils au centre de la barre du bas. Fais défiler les onglets pour passer de l'un à l'autre.",
 };
 
 export const FAQ = [

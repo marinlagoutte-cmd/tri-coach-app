@@ -1,8 +1,20 @@
 // lib/raceChecklist.js
 //
-// Données de l'outil « Transitions » (components/TransitionTrainer.js) : checklist de course
-// par catégories, routines T1/T2, rappels du règlement, migration de l'ancienne liste.
-// Voir l'en-tête du composant pour les sources des rappels du règlement (FFTri).
+// Base triathlon / duathlon / course à pied de l'outil « Matériel de course » (components/RaceGear.js,
+// lib/raceGear.js) : checklist de course par catégories, routines T1/T2, rappels du règlement,
+// migration de l'ancienne liste « Transitions ».
+//
+// Sources des rappels du règlement (réglementation FFTri, reprise par les règlements d'épreuves) :
+// même tenue du départ à l'arrivée hors distances L et plus ; tenue club obligatoire sous la
+// combinaison en championnat des clubs ; combinaison néoprène obligatoire sous 16 °C, autorisée
+// jusqu'à 24,5 °C, interdite au-delà ; tenue 100 % textile si la combinaison est interdite ; mains
+// et pieds non couverts en natation ; torse couvert à vélo et en course ; dossard dans le dos à vélo,
+// devant en course ; casque attaché avant de toucher le vélo, détaché une fois le vélo raccroché ;
+// appareils audio interdits ; licence ou Pass Compétition et pièce d'identité au retrait du dossard.
+// Toujours vérifier le règlement de l'épreuve (seuils et obligations peuvent varier).
+//
+// La checklist s'adapte au sport de l'objectif (pas de natation en duathlon, ni de vélo en course à
+// pied). Ajouts personnels et éléments cochés de l'ancienne liste à plat sont migrés automatiquement.
 
 export const CHECKLIST_CATEGORIES = [
   {

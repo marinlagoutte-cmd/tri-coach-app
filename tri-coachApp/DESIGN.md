@@ -120,7 +120,7 @@ Source : `~/Documents/Claude Code/UTR/site-web/app/globals.css` et `app/fonts/`.
 - **Inter** (400–800, normal et italique) pour tout le texte. Titres `h1`–`h3` et `.font-display` : 800 italique capitales (écriture des titres d'UTR), interlettrage 0.
 - **Technor** (`font-technor`, aussi derrière `font-mono`) pour les chiffres et valeurs d'instrument : durée, watts, allure courte, jours restants. Les valeurs de plus de 9 caractères (allures détaillées) restent en Inter 13 px.
 - **Comico** (`font-comico`) une seule fois par écran : le titre du jour sur « Aujourd'hui ». Jamais dans un bouton, une étiquette ou un tableau.
-- Base 14 px (`html`) ; échelle utilisée : 10 (libellés de barre), 11 (étiquettes), 12, 13 (texte courant des cartes), 14, puis 17–20 (titres), 26 (Comico), 34 (visite guidée). Étiquettes en capitales italique, interlettrage jamais sous −0,04 em.
+- Base 14 px (`html`) ; échelle utilisée : 9 (libellés de la barre du bas), 10, 11 (étiquettes), 12, 13 (texte courant des cartes), 14, puis 17–20 (titres), 26 (Comico), 34 (visite guidée). Étiquettes en capitales italique, interlettrage jamais sous −0,04 em.
 
 ## Layout
 

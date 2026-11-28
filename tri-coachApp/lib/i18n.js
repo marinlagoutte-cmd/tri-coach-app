@@ -35,7 +35,7 @@ const DICT = {
   },
   // Sous-onglet de l'onglet Outils sans équivalent dans `tabs` ci-dessus : Pression pneus.
   tools: {
-    fr: { tirePressureSubTab: 'Pression pneus', equipmentSubTab: 'Matériel', routeSubTab: 'Parcours', recordsSubTab: '🏆 Records' },
+    fr: { tirePressureSubTab: 'Pression pneus', equipmentSubTab: 'Mes équipements', routeSubTab: 'Parcours', recordsSubTab: '🏆 Records' },
     en: { tirePressureSubTab: 'Tire pressure', equipmentSubTab: 'Gear', routeSubTab: 'Route', recordsSubTab: '🏆 Records' },
     es: { tirePressureSubTab: 'Presión de neumáticos', equipmentSubTab: 'Material', routeSubTab: 'Ruta', recordsSubTab: '🏆 Récords' },
   },

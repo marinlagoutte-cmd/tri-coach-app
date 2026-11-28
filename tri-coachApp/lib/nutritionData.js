@@ -50,6 +50,22 @@ export function getCarbRange(tier) {
   }
 }
 
+// Palier ajusté à la durée réelle : au-delà de ~8 h d'effort (ultra-trail), l'intestin ne suit plus
+// 90-120 g/h ; les plans d'ultra écrits à la main (et la littérature ultra) restent à 60-90 g/h.
+// En trail (`trail: true`), dès 4 h : dénivelé, terrain et solide salé des ravitos limitent aussi la prise.
+export function getCarbRangeForDuration(durationMin, { trail = false } = {}) {
+  const d = Number(durationMin) || 0;
+  if (classifyTier(d) === 'ultra' && (d >= 480 || trail)) {
+    return {
+      min: 60, max: 90,
+      note: trail && d < 480
+        ? "en trail, 60-90 g/h : le terrain limite la prise, le solide salé des ravitos complète"
+        : "au-delà de 8 h l'intestin fatigue : 60-90 g/h, avec du salé et du solide en alternance",
+    };
+  }
+  return getCarbRange(classifyTier(d));
+}
+
 export function getFluidRange(heat) {
   switch (heat) {
     case 'hot': return { min: 600, max: 900 };
@@ -125,9 +141,13 @@ export function parseAppDuration(str) {
  * à partir des contraintes déclarées au questionnaire (voir handleWizardComplete dans
  * pages/index.js) — avec repli sur trainingPlan si les contraintes structurées manquent
  * (ancien plan sauvegardé avant cette fonctionnalité, par ex.).
+ *
+ * `race` (facultatif) = course choisie explicitement dans l'onglet Nutrition (distance / format),
+ * qui prime sur les contraintes du questionnaire :
+ * { sport: 'trail'|'triathlon'|'duathlon', label, distanceKm, elevationM, durationMin }.
  */
-export function deriveRaceProfile({ constraints, trainingPlan, sportType } = {}) {
-  const st = constraints?.sportType || sportType || 'running';
+export function deriveRaceProfile({ constraints, trainingPlan, sportType, race } = {}) {
+  let st = constraints?.sportType || sportType || 'running';
   let distanceKm = null;
   let durationMin = null;
   let elevationM = null;
@@ -153,13 +173,23 @@ export function deriveRaceProfile({ constraints, trainingPlan, sportType } = {})
     durationMin = parseAppDuration(constraints?.triathlonTimes?.total) ?? parseAppDuration(trainingPlan?.targetTime);
   }
 
+  let raceLabel = null;
+  if (race) {
+    st = race.sport === 'trail' ? 'running' : (race.sport || 'triathlon');
+    isTrail = race.sport === 'trail';
+    distanceKm = Number(race.distanceKm) || null;
+    elevationM = Number(race.elevationM) || null;
+    durationMin = Number(race.durationMin) || null;
+    raceLabel = race.label || null;
+  }
+
   if (!durationMin || durationMin <= 0) {
     // Repli raisonnable si rien n'est calculable : ~10km/h de moyenne globale, sinon 2h par défaut.
     durationMin = distanceKm ? Math.round(distanceKm * 6) : 120;
   }
 
   const tier = classifyTier(durationMin);
-  const label = trainingPlan?.title || (st === 'running' ? (isTrail ? 'Trail' : 'Course à pied') : `${st === 'duathlon' ? 'Duathlon' : 'Triathlon'} ${constraints?.triathlonFormat || ''}`.trim());
+  const label = raceLabel || trainingPlan?.title || (st === 'running' ? (isTrail ? 'Trail' : 'Course à pied') : `${st === 'duathlon' ? 'Duathlon' : 'Triathlon'} ${constraints?.triathlonFormat || ''}`.trim());
 
   return { sportType: st, isTrail, distanceKm, elevationM, durationMin, tier, label };
 }
@@ -173,8 +203,8 @@ function fmtDuration(min) {
 }
 
 export function buildStaticAdvice(raceProfile) {
-  const { tier, sportType, durationMin, isTrail } = raceProfile;
-  const carb = getCarbRange(tier);
+  const { tier, sportType, durationMin, isTrail, distanceKm, elevationM } = raceProfile;
+  const carb = getCarbRangeForDuration(durationMin, { trail: isTrail });
   const fluid = getFluidRange('mild');
   const sodium = getSodiumRange(tier, 'mild');
 
@@ -192,10 +222,38 @@ export function buildStaticAdvice(raceProfile) {
   } else if (tier === 'long') {
     raceText = `Sur ~${fmtDuration(durationMin)}, planifie ${carb.min}-${carb.max}g de glucides/h (mix glucose-fructose pour limiter les troubles digestifs), ${fluid.min}-${fluid.max}ml/h de liquide et ${sodium.min}-${sodium.max}mg/h de sodium. Teste ta stratégie à l'entraînement avant le jour J.`;
   } else {
-    raceText = `Sur une épreuve d'ultra-endurance${isTrail ? ' (trail)' : ''} (~${fmtDuration(durationMin)}+), vise ${carb.min}-${carb.max}g de glucides/h avec un mix glucose-fructose bien entraîné en amont, ${fluid.min}-${fluid.max}ml/h de liquide et ${sodium.min}-${sodium.max}mg/h de sodium (davantage par forte chaleur). Alterne gels/boissons avec de l'aliment solide salé (pomme de terre, bouillon) pour éviter la lassitude gustative et soutenir les apports sur la durée.`;
+    raceText = `Sur une épreuve d'ultra-endurance${isTrail ? ' en trail' : ''} (~${fmtDuration(durationMin)}+), vise ${carb.min}-${carb.max}g de glucides/h avec un mix glucose-fructose bien entraîné en amont, ${fluid.min}-${fluid.max}ml/h de liquide et ${sodium.min}-${sodium.max}mg/h de sodium (davantage par forte chaleur). Alterne gels/boissons avec de l'aliment solide salé (pomme de terre, bouillon) pour éviter la lassitude gustative et soutenir les apports sur la durée.`;
+  }
+
+  // Suite propre au format choisi : le détail (ravitos, sacs) se prépare dans le planificateur dessous.
+  if (isTrail && distanceKm) {
+    const d = `${Math.round(distanceKm * 10) / 10} km${elevationM ? ` et ${Number(elevationM).toLocaleString('fr-FR')} m de D+` : ''}`;
+    raceText = `Parcours de ${d}. ${raceText} Pour chaque ravito, emporte le besoin du tronçon suivant (glucides, liquide, sodium) moins ce que tu prends sur place : le planificateur ci-dessous fait ce calcul avec tes distances, ton D+ et ce que chaque ravito propose.`;
+  } else if (sportType === 'triathlon' && tier !== 'flash' && tier !== 'court') {
+    raceText += ' Prépare la nutrition de chaque sac (T1 : poches du vélo, vélo : bidons, T2 : course à pied) dans le planificateur ci-dessous.';
   }
 
   return { trainingAdvice: trainingText, raceAdvice: raceText };
+}
+
+/**
+ * Contraintes « effectives » pour une course choisie dans l'onglet Nutrition : même forme que celles du
+ * questionnaire, pour que /api/nutrition (qui rappelle deriveRaceProfile côté serveur) conseille sur la
+ * course choisie et non sur l'objectif du plan.
+ */
+export function raceToConstraints(race, constraints = {}) {
+  if (!race) return constraints;
+  const hm = (min) => (min ? `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')}` : '');
+  if (race.sport === 'trail') {
+    return { ...constraints, sportType: 'running', runningSubtype: 'trail', trailKm: race.distanceKm, trailElevation: race.elevationM || '', targetTime: race.durationMin ? `${Math.floor(race.durationMin / 60)}h${String(Math.round(race.durationMin % 60)).padStart(2, '0')}` : '' };
+  }
+  return {
+    ...constraints,
+    sportType: race.sport || 'triathlon',
+    triathlonFormat: race.formatLabel || constraints.triathlonFormat,
+    customDistances: race.distances || constraints.customDistances,
+    triathlonTimes: { ...(constraints.triathlonTimes || {}), total: hm(race.durationMin) },
+  };
 }
 
 // --- CALCULATEUR DE STRATÉGIE NUTRITION COURSE (ravitos + segments) -----------------

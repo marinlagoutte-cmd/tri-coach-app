@@ -66,9 +66,14 @@ export const STORAGE_KEYS = {
   // renseigné plusieurs échéances ; reste vide (comportement mono-objectif inchangé)
   // tant que l'athlète n'ajoute rien ici.
   raceCalendar: 'tri_race_calendar',
-  // Outil Transitions (onglet Outils, components/TransitionTrainer.js) : checklist de course
-  // par catégories (ajouts personnels, éléments masqués, éléments cochés).
+  // Ancien outil Transitions (components/TransitionTrainer.js) : checklist de course à plat
+  // (ajouts personnels, éléments masqués, éléments cochés). Plus écrite depuis « Matériel de
+  // course » mais toujours LUE : la première liste triathlon modifiée la reprend (lib/raceGear.js).
   transitionsChecklist: 'tri_transitions_checklist',
+  // Outil « Matériel de course » (onglet Outils, components/RaceGear.js) : sélection (triathlon /
+  // trail, course, format), éléments cochés, ajouts et masqués par course ou par format, sacs de
+  // transition et d'allègement (lib/raceGear.js:normalizeGearState).
+  raceGear: 'tri_race_gear',
   // Statut déclaré des séances passées (écran Aujourd'hui) : { [workoutId]: 'done'|'missed'|'skipped' }.
   sessionStatus: 'tri_session_status',
   // Semaines écoulées archivées à la bascule (séances clés + statut réel) : transmises au
@@ -83,6 +88,9 @@ export const STORAGE_KEYS = {
   tipsSeen: 'tri_tips_seen',
   // Dernière position autorisée (arrondie à ~1 km) : widget météo du jour (Aujourd'hui).
   lastLocation: 'tri_last_location',
+  // Nutrition de course : plans de ravitos trail (tri_trail_fuel_plans[idCourse]) et sacs de transition
+  // triathlon (clés « tri:… »), un objet par course (components/TrailFuelPlanner.js, TriFuelBags.js).
+  trailFuelPlans: 'tri_trail_fuel_plans',
 };
 
 export function loadFromStorage(key, fallback) {

@@ -233,10 +233,11 @@ function MetricTile({ label, value, unit, range, rangeUnit }) {
   );
 }
 
-export default function NutritionPlanner({ profile, sportType, constraints, trainingPlan, onSummaryChange }) {
+// `race` (facultatif) : course choisie dans l'onglet Nutrition (distance, D+, durée), qui prime sur l'objectif du plan.
+export default function NutritionPlanner({ profile, sportType, constraints, trainingPlan, race, onSummaryChange }) {
   const raceProfile = useMemo(
-    () => deriveRaceProfile({ constraints, trainingPlan, sportType }),
-    [constraints, trainingPlan, sportType]
+    () => deriveRaceProfile({ constraints, trainingPlan, sportType, race }),
+    [constraints, trainingPlan, sportType, race]
   );
 
   const [plan, setPlan] = useState(null);

@@ -182,36 +182,43 @@ export default function TodayView({
       {/* À confirmer / manquées */}
       {toCheck.length > 0 && (
         <section className="space-y-1.5" aria-label="Séances passées à vérifier">
-          <SectionTitle>Plus tôt cette semaine</SectionTitle>
-          <div className="bg-ink-900 border border-ink-800 rounded-2xl divide-y divide-ink-800">
+          <SectionTitle right={<span className="text-[12px] text-ink-400 tabular-nums">{toCheck.length > 1 ? 'Glisse →' : ''}</span>}>Plus tôt cette semaine</SectionTitle>
+          {/* Carrousel : une carte par séance, la suivante dépasse pour montrer qu'on peut glisser. */}
+          <div className="-mx-3 px-3 flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-none scroll-px-3 pb-1">
             {toCheck.map(({ workout: w, status }) => (
-              <div key={w.id} className="px-3 py-2.5 space-y-2">
+              <div
+                key={w.id}
+                className={`snap-start shrink-0 ${toCheck.length > 1 ? 'w-[82%]' : 'w-full'} bg-ink-900 border border-ink-800 rounded-2xl p-3 flex flex-col gap-2.5`}
+              >
                 <div className="flex items-center gap-2.5">
                   <SportDot type={w.type} size={24} />
-                  <span className="flex-1 min-w-0 text-[13px] font-medium text-ink-100 truncate">{w.day} · {w.title}</span>
-                  <span className={`text-[12px] font-semibold shrink-0 ${status === 'missed' ? 'text-rose-500' : 'text-amber-500'}`}>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-bold uppercase italic text-ink-400 leading-none">{w.day} · {w.duration}</p>
+                    <p className="mt-1 text-[13px] font-semibold text-ink-50 leading-snug line-clamp-2">{w.title}</p>
+                  </div>
+                  <span className={`text-[12px] font-semibold shrink-0 self-start ${status === 'missed' ? 'text-rose-500' : 'text-amber-500'}`}>
                     {status === 'missed' ? 'Manquée' : 'À confirmer'}
                   </span>
                 </div>
                 {status === 'unknown' ? (
-                  <div className="grid grid-cols-2 gap-2 pl-[34px]">
-                    <button type="button" onClick={() => onMarkStatus(w.id, 'done')} className="min-h-[34px] rounded-full bg-emerald-500/10 text-emerald-500 text-[12px] font-semibold inline-flex items-center justify-center gap-1">
+                  <div className="grid grid-cols-2 gap-2 mt-auto">
+                    <button type="button" onClick={() => onMarkStatus(w.id, 'done')} className="min-h-[36px] rounded-full bg-emerald-500/10 text-emerald-500 text-[12px] font-semibold inline-flex items-center justify-center gap-1">
                       <Check size={14} strokeWidth={2.6} aria-hidden="true" /> Faite
                     </button>
-                    <button type="button" onClick={() => onMarkStatus(w.id, 'missed')} className="min-h-[34px] rounded-full bg-ink-800 text-ink-300 text-[12px] font-semibold inline-flex items-center justify-center gap-1">
+                    <button type="button" onClick={() => onMarkStatus(w.id, 'missed')} className="min-h-[36px] rounded-full bg-ink-800 text-ink-300 text-[12px] font-semibold inline-flex items-center justify-center gap-1">
                       <X size={14} strokeWidth={2.6} aria-hidden="true" /> Pas faite
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-[1fr_auto] gap-2 pl-[34px]">
+                  <div className="grid grid-cols-[1fr_auto] gap-2 mt-auto">
                     <button
                       type="button"
                       onClick={() => onAskCoach(`J'ai manqué ma séance du ${w.day.toLowerCase()} : ${w.type} « ${w.title} » (${w.duration}). Propose-moi comment réorganiser la fin de ma semaine sans me surcharger — ou dis-moi s'il vaut mieux simplement passer à la suite.`)}
-                      className="min-h-[34px] rounded-full bg-volt-500 text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
+                      className="min-h-[36px] px-2 rounded-full bg-volt-500 text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
                     >
                       <MessageCircle size={14} aria-hidden="true" /> Réorganiser avec le coach
                     </button>
-                    <button type="button" onClick={() => onMarkStatus(w.id, 'skipped')} className="min-h-[34px] px-3 rounded-full bg-ink-800 text-ink-300 text-[12px] font-semibold">Ignorer</button>
+                    <button type="button" onClick={() => onMarkStatus(w.id, 'skipped')} className="min-h-[36px] px-3 rounded-full bg-ink-800 text-ink-300 text-[12px] font-semibold">Ignorer</button>
                   </div>
                 )}
               </div>

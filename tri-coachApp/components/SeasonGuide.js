@@ -1,21 +1,28 @@
 // components/SeasonGuide.js
 //
-// GUIDE DE SAISON (plan importé, voir lib/seasonImport.js:parseGuide) : tout le contenu du
-// document de saison remis à l'athlète — logique, calendrier, repères (zones, allures, tapis,
-// tests), organisation de la semaine, volume semaine par semaine, bibliothèque de séances
-// types, fiches courses, nutrition, matériel, règlement, pilotage, sources — consultable dans
-// l'app, hors ligne, avec une recherche plein texte (« tapis », « barrière », « sodium »…).
+// GUIDE DE SAISON (plan importé, voir lib/seasonImport.js:parseGuide) : le document de saison remis
+// à l'athlète — l'essentiel, la logique, le calendrier, les repères (zones, allures, tapis, tests),
+// l'organisation de la semaine, le volume semaine par semaine, la bibliothèque de séances types, la
+// fiche de l'Échappée Belle, la nutrition, le matériel — consultable dans l'app, hors ligne, avec une
+// recherche plein texte (« tapis », « barrière », « sodium »…).
 //
 // Le guide est une liste de sections composées de blocs typés :
 //   h / h3 (titres), p, note, callout, list, links, table (avec ou sans en-tête ; fiche
 //   « clé / valeur » quand la 1re colonne est en gras), card (séance type de la
 //   bibliothèque), bars (volume hebdomadaire), weeks (semaines du plan : dates, nature,
-//   volume, D+, objectif ; la semaine en cours est mise en avant).
-// Mise en forme dans le texte : **gras** et liens http(s) cliquables.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronDown, Search, X, Footprints, Lightbulb } from 'lucide-react';
+//   volume, D+, objectif, et leurs notes si présentes ; la semaine en cours est mise en avant).
+// Mise en forme dans le texte : **gras**, liens http(s) cliquables, retours à la ligne.
+//
+// Lecture mobile : accordéon (titre + une ligne de résumé quand la section s'ouvre sur un paragraphe),
+// pas de carte dans une carte (le guide est posé sur la page, ses tableaux et fiches sont les seules boîtes).
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Search, X, Footprints, Lightbulb } from 'lucide-react';
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const isHeading = (b) => b.t === 'h' || b.t === 'h3';
+
+/** Texte brut d'un texte riche : sans ** ni liens, sur une ligne (résumé d'un accordéon fermé). */
+const plain = (s) => String(s || '').replace(/\*\*/g, '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
 
 function blockText(b) {
   switch (b.t) {
@@ -29,10 +36,37 @@ function blockText(b) {
     case 'bars':
       return (b.items || []).map((i) => i.title || i.label).join(' ');
     case 'weeks':
-      return (b.items || []).map((i) => [i.code, i.dates, i.type, i.phase, i.focus].join(' ')).join(' ');
+      return (b.items || []).map(weekText).join(' ');
     default:
       return b.text || '';
   }
+}
+
+const weekText = (i) => [i.code, i.dates, i.type, i.phase, i.focus, ...(i.notes || [])].join(' ');
+
+/**
+ * Blocs d'une section qui contiennent la recherche, chacun précédé de son titre (h / h3) ;
+ * si c'est le titre qui correspond, les blocs qui le suivent sont gardés jusqu'au titre suivant.
+ */
+function matchBlocks(blocks, q) {
+  const out = [];
+  let heading = null;
+  let headingHit = false;
+  let emitted = null;
+  let hits = 0;
+  blocks.forEach((b) => {
+    if (isHeading(b)) {
+      heading = b;
+      headingHit = norm(b.text).includes(q);
+      return;
+    }
+    if (headingHit || norm(blockText(b)).includes(q)) {
+      if (heading && emitted !== heading) { out.push(heading); emitted = heading; }
+      out.push(b);
+      hits += 1;
+    }
+  });
+  return { blocks: out, hits };
 }
 
 /** **gras**, liens http(s) et retours à la ligne. */
@@ -58,31 +92,35 @@ function GuideTable({ head, rows }) {
   const isKeyValue = !head && rows.length > 0 && rows.every((r) => r.length === 2 && /^\*\*.+\*\*$/.test(r[0] || ''));
   if (isKeyValue) {
     return (
-      <dl className="rounded-xl border border-ink-800 divide-y divide-ink-800 overflow-hidden">
+      <dl className="rounded-xl border border-ink-800 bg-ink-900 divide-y divide-ink-800 overflow-hidden">
         {rows.map((r, i) => (
-          <div key={i} className="grid grid-cols-[88px_1fr] gap-2 px-2.5 py-2 bg-ink-950">
+          <div key={i} className="grid grid-cols-[84px_1fr] gap-2.5 px-3 py-2.5">
             <dt className="text-[11px] font-semibold text-ink-400 leading-snug">{r[0].slice(2, -2)}</dt>
-            <dd className="text-[12px] text-ink-100 leading-snug"><Rich text={r[1]} /></dd>
+            <dd className="text-[12.5px] text-ink-100 leading-snug min-w-0"><Rich text={r[1]} /></dd>
           </div>
         ))}
       </dl>
     );
   }
+  // Tableau large : défile horizontalement dans son cadre, la 1re colonne reste visible.
+  const cols = Math.max(head?.length || 0, ...rows.map((r) => r.length));
+  const sticky = cols >= 4;
+  const cell = (j, bg) => `px-2.5 py-2 align-top ${j === 0 ? `min-w-[84px] font-medium ${sticky ? `sticky left-0 z-[1] ${bg}` : ''}` : 'min-w-[96px] max-w-[260px]'}`;
   return (
-    <div className="overflow-x-auto rounded-xl border border-ink-800 -mx-0.5">
-      <table className="w-full text-left text-[11.5px] leading-snug border-collapse">
+    <div role="region" tabIndex={0} aria-label="Tableau (défile horizontalement)" className="overflow-x-auto overscroll-x-contain rounded-xl border border-ink-800 bg-ink-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-volt-500">
+      <table className="min-w-full border-separate border-spacing-0 text-left text-[12px] leading-snug">
         {head && (
-          <thead className="bg-ink-950">
+          <thead>
             <tr>
-              {head.map((h, i) => <th key={i} scope="col" className="px-2 py-1.5 font-semibold text-ink-300 whitespace-nowrap border-b border-ink-800">{h}</th>)}
+              {head.map((h, i) => <th key={i} scope="col" className={`${cell(i, 'bg-ink-950')} ${i === 0 && sticky ? '' : 'bg-ink-950'} font-semibold text-ink-300 whitespace-nowrap border-b border-ink-800`}>{h}</th>)}
             </tr>
           </thead>
         )}
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className={i % 2 ? 'bg-ink-950/60' : ''}>
+            <tr key={i}>
               {r.map((c, j) => (
-                <td key={j} className={`px-2 py-1.5 align-top text-ink-100 border-b border-ink-800/70 ${j === 0 ? 'min-w-[72px]' : 'min-w-[96px]'}`}><Rich text={c} /></td>
+                <td key={j} className={`${cell(j, 'bg-ink-900')} text-ink-100 ${i < rows.length - 1 ? 'border-b border-ink-800' : ''}`}><Rich text={c} /></td>
               ))}
             </tr>
           ))}
@@ -94,8 +132,8 @@ function GuideTable({ head, rows }) {
 
 function SessionCard({ b, forceOpen }) {
   return (
-    <details className="rounded-xl border border-ink-800 bg-ink-950 group" open={forceOpen || undefined}>
-      <summary className="list-none cursor-pointer select-none p-2.5 flex items-start gap-2 min-h-tap">
+    <details className="rounded-xl border border-ink-800 bg-ink-900 group" open={forceOpen || undefined}>
+      <summary className="list-none cursor-pointer select-none px-3 py-2.5 flex items-start gap-2 min-h-tap">
         <span className="text-[11px] font-bold text-volt-500 border border-volt-500/40 rounded-md px-1.5 py-px tabular-nums shrink-0 mt-px">{b.code}</span>
         <span className="flex-1 min-w-0">
           <span className="block text-[13px] font-semibold text-ink-50 leading-snug">{String(b.title || '').replace(/^\S+\s·\s/, '')}</span>
@@ -103,27 +141,28 @@ function SessionCard({ b, forceOpen }) {
         </span>
         <ChevronDown size={16} className="text-ink-500 shrink-0 mt-0.5 transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
-      <div className="px-2.5 pb-2.5 space-y-2">
-        {b.objective && <p className="text-[12px] text-ink-300 leading-snug"><span className="font-semibold text-ink-100">Objectif : </span>{b.objective}</p>}
-        <ul className="space-y-1">
+      <div className="px-3 pb-3 space-y-2.5">
+        {b.objective && <p className="text-[12.5px] text-ink-300 leading-snug"><span className="font-semibold text-ink-100">Objectif : </span>{b.objective}</p>}
+        <ul className="space-y-1.5">
           {(b.lines || []).map((l, i) => (
-            <li key={i} className="text-[12px] text-ink-100 leading-snug pl-3 relative before:content-[''] before:absolute before:left-0 before:top-[7px] before:w-1.5 before:h-1.5 before:rounded-full before:bg-ink-600">{l}</li>
+            <li key={i} className="text-[12.5px] text-ink-100 leading-snug pl-3.5 relative before:content-[''] before:absolute before:left-0 before:top-[7px] before:w-[5px] before:h-[5px] before:rounded-full before:bg-ink-500">{l}</li>
           ))}
         </ul>
         {b.treadmill && (
-          <p className="text-[12px] text-ink-200 leading-snug rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2">
-            <span className="font-semibold text-emerald-500 inline-flex items-center gap-1 mr-1"><Footprints size={13} aria-hidden="true" />Tapis :</span>{b.treadmill}
+          <p className="text-[12.5px] text-ink-200 leading-snug">
+            <span className="font-semibold text-foret dark:text-foret-light inline-flex items-center gap-1 mr-1"><Footprints size={13} aria-hidden="true" />Tapis :</span>{b.treadmill}
           </p>
         )}
         {b.notes && (
-          <p className="text-[12px] text-ink-300 leading-snug flex gap-1.5"><Lightbulb size={13} className="shrink-0 mt-0.5 text-ink-400" aria-hidden="true" /><span>{b.notes}</span></p>
+          <p className="text-[12.5px] text-ink-300 leading-snug flex gap-1.5"><Lightbulb size={13} className="shrink-0 mt-0.5 text-ink-400" aria-hidden="true" /><span>{b.notes}</span></p>
         )}
       </div>
     </details>
   );
 }
 
-const BAR_TONE = { charge: 'bg-volt-500', easy: 'bg-emerald-500/70', race: 'bg-violet-500' };
+// Charge = bleu d'action, décharge / récupération = forêt, course = terrain, transition = neutre (voir DESIGN.md).
+const BAR_TONE = { charge: 'bg-volt-500', easy: 'bg-foret-light', decharge: 'bg-foret-light', race: 'bg-terrain-light', raceB: 'bg-terrain-light', transition: 'bg-ink-500' };
 
 function VolumeBars({ b, todayIso }) {
   const items = b.items || [];
@@ -131,12 +170,12 @@ function VolumeBars({ b, todayIso }) {
   const currentIdx = todayIso ? items.findIndex((it, i) => it.start && it.start <= todayIso && (!items[i + 1]?.start || items[i + 1].start > todayIso)) : -1;
   return (
     <figure className="space-y-2">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto overscroll-x-contain">
         <div className="flex items-end gap-[2px] h-32 px-0.5" role="img" aria-label={`Volume hebdomadaire prévu, de ${items[0]?.label} à ${items[items.length - 1]?.label}, maximum ${max} ${b.unit || 'h'}`}>
           {items.map((it, i) => (
             <div key={it.label} className="flex-1 flex flex-col items-center justify-end h-full" title={it.title || `${it.label} · ${it.value} ${b.unit || 'h'}`}>
               <div
-                className={`w-full rounded-t-[3px] ${BAR_TONE[it.kind] || 'bg-ink-500'} ${i === currentIdx ? 'ring-2 ring-ink-50 ring-offset-1 ring-offset-ink-900' : ''}`}
+                className={`w-full rounded-t-[3px] ${BAR_TONE[it.kind] || 'bg-ink-500'} ${i === currentIdx ? 'ring-2 ring-ink-50 ring-offset-1 ring-offset-ink-950' : ''}`}
                 style={{ height: `${Math.max(2, (Number(it.value) / max) * 100)}%` }}
               />
             </div>
@@ -144,7 +183,7 @@ function VolumeBars({ b, todayIso }) {
         </div>
         <div className="flex gap-[2px] px-0.5 mt-1">
           {items.map((it, i) => (
-            <span key={it.label} className={`flex-1 min-w-0 flex ${i === 0 ? 'justify-start' : i === items.length - 1 ? 'justify-end' : 'justify-center'} whitespace-nowrap text-[9px] tabular-nums ${i === currentIdx ? 'text-ink-50 font-bold' : 'text-ink-500'}`}>
+            <span key={it.label} className={`flex-1 min-w-0 flex ${i === 0 ? 'justify-start' : i === items.length - 1 ? 'justify-end' : 'justify-center'} whitespace-nowrap text-[10px] tabular-nums ${i === currentIdx ? 'text-ink-50 font-bold' : 'text-ink-500'}`}>
               {i % 4 === 0 || i === currentIdx ? it.label : ''}
             </span>
           ))}
@@ -162,52 +201,90 @@ function VolumeBars({ b, todayIso }) {
   );
 }
 
-/** Semaines du plan, une ligne chacune ; la semaine en cours est mise en avant. */
-function WeekRows({ b, todayIso }) {
+/** Une semaine : repère, nature, dates, volume, D+, objectif ; ses notes se déplient au toucher. */
+function WeekRow({ w, current, open, onToggle }) {
+  const notes = w.notes || [];
+  const head = (
+    <>
+      <span className={`text-[12px] font-bold tabular-nums ${current ? 'text-volt-500' : 'text-ink-50'}`}>{w.code}</span>
+      <span className="min-w-0 text-[12.5px] text-ink-100 leading-snug">{w.type}<span className="text-ink-400"> · {w.dates}</span></span>
+      <span className="flex items-center gap-1 text-[12px] font-semibold text-ink-100 tabular-nums">
+        <span>{w.volume}{w.dplus ? <span className="font-normal text-foret dark:text-foret-light"> · {w.dplus} m</span> : null}</span>
+        {notes.length > 0 && <ChevronDown size={14} className={`text-ink-500 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />}
+      </span>
+      {w.focus && <span className="col-start-2 col-span-2 text-[12px] text-ink-300 leading-snug">{w.focus}</span>}
+    </>
+  );
+  const grid = 'w-full text-left grid grid-cols-[2.25rem_1fr_auto] gap-x-2 gap-y-0.5 items-baseline px-3 py-2.5';
   return (
-    <ol className="rounded-xl border border-ink-800 divide-y divide-ink-800 overflow-hidden">
-      {(b.items || []).map((w) => {
-        const current = todayIso && w.start <= todayIso && todayIso <= w.end;
-        return (
-          <li key={w.code} className={`px-2.5 py-2 ${current ? 'bg-volt-500/10' : 'bg-ink-950'}`} aria-current={current ? 'date' : undefined}>
-            <div className="flex items-baseline gap-2">
-              <span className={`text-[12px] font-bold tabular-nums w-9 shrink-0 ${current ? 'text-volt-500' : 'text-ink-50'}`}>{w.code}</span>
-              <span className="flex-1 min-w-0 text-[12px] text-ink-200 leading-snug">{w.type}<span className="text-ink-500"> · {w.dates}</span></span>
-              <span className="text-[12px] font-semibold text-ink-100 tabular-nums shrink-0">{w.volume}{w.dplus ? <span className="font-normal text-emerald-500"> · {w.dplus} m</span> : null}</span>
-            </div>
-            {w.focus && <p className="text-[11.5px] text-ink-400 leading-snug mt-0.5 pl-11">{w.focus}</p>}
-          </li>
-        );
-      })}
-    </ol>
+    <li className={current ? 'bg-volt-500/10' : ''} aria-current={current ? 'date' : undefined}>
+      {notes.length > 0 ? (
+        <button type="button" onClick={onToggle} aria-expanded={open} className={`${grid} min-h-tap`}>{head}</button>
+      ) : (
+        <div className={grid}>{head}</div>
+      )}
+      {open && notes.length > 0 && (
+        <ul className="space-y-1.5 pl-[3.25rem] pr-3 pb-3">
+          {notes.map((n, i) => (
+            <li key={i} className="text-[12px] text-ink-200 leading-snug pl-3 relative before:content-[''] before:absolute before:left-0 before:top-[6px] before:w-[5px] before:h-[5px] before:rounded-full before:bg-ink-500"><Rich text={n} /></li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }
 
-function Block({ b, searching, todayIso }) {
+/** Semaines du plan, une ligne chacune ; la semaine en cours est mise en avant et ouverte. */
+function WeekRows({ b, todayIso, q }) {
+  const all = b.items || [];
+  const items = q ? all.filter((w) => norm(weekText(w)).includes(q)) : all;
+  const currentCode = todayIso ? all.find((w) => w.start <= todayIso && todayIso <= w.end)?.code : null;
+  const [open, setOpen] = useState(() => new Set(currentCode ? [currentCode] : []));
+  const toggle = (code) => setOpen((prev) => {
+    const next = new Set(prev);
+    if (next.has(code)) next.delete(code); else next.add(code);
+    return next;
+  });
+  return (
+    <div className="space-y-2">
+      {all.some((w) => (w.notes || []).length > 0) && <p className="text-[11px] text-ink-400">Touche une semaine pour lire ses notes.</p>}
+      <ol className="rounded-xl border border-ink-800 bg-ink-900 divide-y divide-ink-800 overflow-hidden">
+        {items.map((w) => (
+          <WeekRow key={w.code} w={w} current={w.code === currentCode} open={Boolean(q) || open.has(w.code)} onToggle={() => toggle(w.code)} />
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function Block({ b, searching, q, todayIso }) {
   switch (b.t) {
     case 'h':
-      return <h4 className="text-[14px] font-bold text-ink-50 pt-2">{b.text}</h4>;
+      return <h4 className="font-display mt-3 pt-3 -mb-1 border-t border-dashed border-ink-700 text-[14px] leading-tight text-ink-50 first:mt-0 first:pt-0 first:border-t-0">{b.text}</h4>;
     case 'h3':
-      return <h5 className="text-[13px] font-semibold text-ink-100 pt-1">{b.text}</h5>;
+      return <h5 className="font-display mt-1 -mb-1 text-[13px] leading-tight text-ink-50 first:mt-0">{b.text}</h5>;
     case 'note':
-      return <p className="text-[12px] text-ink-400 leading-relaxed"><Rich text={b.text} /></p>;
+      return <p className="text-[12px] text-ink-400 leading-[1.5]"><Rich text={b.text} /></p>;
     case 'callout':
-      return <p className="text-[13px] text-ink-100 leading-relaxed border border-volt-500/30 bg-volt-500/5 rounded-md px-3 py-2"><Rich text={b.text} /></p>;
+      return <p className="text-[13px] text-ink-100 leading-[1.55] border border-volt-500/30 bg-volt-500/5 rounded-md px-3 py-2.5"><Rich text={b.text} /></p>;
     case 'list':
       return (
-        <ul className="space-y-1.5">
-          {(b.items || []).map((it, i) => (
-            <li key={i} className="text-[13px] text-ink-200 leading-relaxed pl-3.5 relative before:content-[''] before:absolute before:left-0 before:top-[8px] before:w-1.5 before:h-1.5 before:rounded-full before:bg-volt-500"><Rich text={it} /></li>
-          ))}
+        <ul className="space-y-2">
+          {(b.items || []).map((it, i) => {
+            const check = /^☐/.test(it);
+            return (
+              <li key={i} className={`text-[13px] text-ink-200 leading-[1.5] ${check ? '' : "pl-4 relative before:content-[''] before:absolute before:left-0 before:top-[8px] before:w-[5px] before:h-[5px] before:rounded-full before:bg-volt-500"}`}><Rich text={it} /></li>
+            );
+          })}
         </ul>
       );
     case 'links':
       return (
-        <ul className="space-y-1">
+        <ul className="space-y-1.5">
           {(b.items || []).map((it, i) => {
             const m = String(it).match(/^(.*?)\s+—\s+(https?:\/\/\S+)$/);
             return (
-              <li key={i} className="text-[12px] leading-snug">
+              <li key={i} className="text-[12.5px] leading-snug">
                 {m ? <a href={m[2]} target="_blank" rel="noopener noreferrer" className="text-ink-200 underline decoration-ink-600 underline-offset-2 hover:text-volt-500">{m[1]}</a> : <Rich text={it} />}
               </li>
             );
@@ -221,9 +298,9 @@ function Block({ b, searching, todayIso }) {
     case 'bars':
       return <VolumeBars b={b} todayIso={todayIso} />;
     case 'weeks':
-      return <WeekRows b={b} todayIso={todayIso} />;
+      return <WeekRows b={b} todayIso={todayIso} q={searching ? q : ''} />;
     default:
-      return <p className="text-[13px] text-ink-200 leading-relaxed"><Rich text={b.text} /></p>;
+      return <p className="text-[13px] text-ink-200 leading-[1.55]"><Rich text={b.text} /></p>;
   }
 }
 
@@ -231,6 +308,7 @@ export default function SeasonGuide({ guide, focusSectionId = null, todayIso = n
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(() => new Set());
   const rootRef = useRef(null);
+  const uid = useId();
 
   // Ouverture ciblée (ex. bouton « Guide saison » des actions rapides, fiche d'une course).
   useEffect(() => {
@@ -249,9 +327,9 @@ export default function SeasonGuide({ guide, focusSectionId = null, todayIso = n
     if (q.length < 2) return guide.sections.map((s) => ({ ...s, hits: null }));
     return guide.sections
       .map((s) => {
-        const titleHit = norm(s.title).includes(q);
-        const blocks = titleHit ? s.blocks : s.blocks.filter((b) => norm(blockText(b)).includes(q));
-        return { ...s, blocks, hits: blocks.length };
+        if (norm(s.title).includes(q)) return { ...s, hits: s.blocks.filter((b) => !isHeading(b)).length };
+        const m = matchBlocks(s.blocks, q);
+        return { ...s, blocks: m.blocks, hits: m.hits };
       })
       .filter((s) => s.hits > 0);
   }, [guide, q]);
@@ -267,19 +345,16 @@ export default function SeasonGuide({ guide, focusSectionId = null, todayIso = n
   });
 
   return (
-    <section ref={rootRef} id="season-guide" className="bg-ink-900 border border-ink-800 rounded-2xl p-4 space-y-3 scroll-mt-4" aria-label="Guide de la saison">
-      <div className="flex items-start gap-3">
-        <span className="w-10 h-10 rounded-full bg-volt-500/10 text-volt-500 flex items-center justify-center shrink-0" aria-hidden="true">
-          <BookOpen size={19} strokeWidth={2.2} />
-        </span>
-        <div className="min-w-0">
-          <p className="text-[12px] text-ink-400">Guide de la saison{guide.version ? ` · ${guide.version}` : ''}</p>
-          <h2 className="text-[16px] font-bold text-ink-50 leading-snug">{guide.title}</h2>
-          {guide.intro && <p className="text-[12px] text-ink-400 leading-snug mt-0.5">{guide.intro}</p>}
+    <section ref={rootRef} id="season-guide" className="space-y-3 scroll-mt-4" aria-label="Guide de la saison">
+      <header>
+        <div className="flex items-baseline gap-x-2 flex-wrap">
+          <h2 className="text-xl leading-tight text-ink-50">{guide.title}</h2>
+          {guide.version && <span className="text-[11px] text-ink-400 tabular-nums">{guide.version}</span>}
         </div>
-      </div>
+        {guide.intro && <p className="text-[12px] text-ink-300 leading-snug mt-1">{guide.intro}</p>}
+      </header>
 
-      <label className="flex items-center gap-2 rounded-xl border border-ink-800 bg-ink-950 px-3 min-h-[44px] focus-within:border-volt-500/60">
+      <label className="flex items-center gap-2 rounded-xl border border-ink-800 bg-ink-900 px-3 min-h-[44px] focus-within:border-volt-500/60">
         <Search size={16} className="text-ink-500 shrink-0" aria-hidden="true" />
         <input
           type="search"
@@ -301,24 +376,31 @@ export default function SeasonGuide({ guide, focusSectionId = null, todayIso = n
         </p>
       )}
 
-      <div className="divide-y divide-ink-800 border-t border-ink-800">
+      <div className="divide-y divide-dashed divide-ink-700 border-y border-dashed border-ink-700">
         {filtered.map((s) => {
           const isOpen = searching || open.has(s.id);
+          const lead = s.blocks[0]?.t === 'p' ? plain(s.blocks[0].text) : '';
           return (
             <div key={s.id} id={`guide-${s.id}`} className="scroll-mt-4">
-              <button
-                type="button"
-                onClick={() => toggle(s.id)}
-                aria-expanded={isOpen}
-                className="w-full flex items-center gap-2 py-3 text-left min-h-tap"
-              >
-                <span className="flex-1 text-[14px] font-semibold text-ink-100 leading-snug">{s.title}</span>
-                {searching && <span className="text-[11px] text-volt-500 tabular-nums">{s.hits}</span>}
-                <ChevronDown size={18} className={`text-ink-500 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
-              </button>
+              <div role="heading" aria-level={3}>
+                <button
+                  type="button"
+                  onClick={() => toggle(s.id)}
+                  aria-expanded={isOpen}
+                  aria-controls={`${uid}-${s.id}`}
+                  className="w-full flex items-start gap-2 py-3 text-left min-h-tap"
+                >
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-display text-[14px] leading-tight text-ink-50">{s.title}</span>
+                    {!isOpen && lead && <span className="block mt-1 text-[12px] leading-snug text-ink-400 line-clamp-1 normal-case not-italic font-normal">{lead}</span>}
+                  </span>
+                  {searching && <span className="text-[11px] text-volt-500 tabular-nums mt-0.5">{s.hits}</span>}
+                  <ChevronDown size={18} className={`text-ink-500 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+              </div>
               {isOpen && (
-                <div className="pb-4 space-y-2.5">
-                  {s.blocks.map((b, i) => <Block key={i} b={b} searching={searching} todayIso={todayIso} />)}
+                <div id={`${uid}-${s.id}`} className="pt-1 pb-5 space-y-3">
+                  {s.blocks.map((b, i) => <Block key={i} b={b} searching={searching} q={q} todayIso={todayIso} />)}
                 </div>
               )}
             </div>

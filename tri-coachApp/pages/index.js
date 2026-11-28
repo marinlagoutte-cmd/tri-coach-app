@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import CalendarView from '../components/CalendarView';
+import WeekHeader from '../components/WeekHeader';
 import ChatMessage from '../components/ChatMessage';
 import WorkoutDetail from '../components/WorkoutDetail';
 import WizardModal from '../components/WizardModal';
@@ -15,13 +16,11 @@ import WeatherPanel from '../components/WeatherPanel';
 import ActivityDetail from '../components/ActivityDetail';
 import TrainingLoadChart from '../components/TrainingLoadChart';
 import WeeklyProgressChart from '../components/WeeklyProgressChart';
-import RaceExecutionPlan from '../components/RaceExecutionPlan';
-import RaceTimePredictor from '../components/RaceTimePredictor';
 import RaceCalendar from '../components/RaceCalendar';
 import SeasonGuide from '../components/SeasonGuide';
 import RoutePlanner from '../components/RoutePlanner';
 import PlanPreferencesFields from '../components/PlanPreferencesFields';
-import TransitionTrainer from '../components/TransitionTrainer';
+import RaceGear from '../components/RaceGear';
 import TodayView from '../components/TodayView';
 import PaceCalculator from '../components/PaceCalculator';
 import GenerationProgress from '../components/GenerationProgress';
@@ -50,7 +49,11 @@ import ProfileAvatar from '../components/ProfileAvatar';
 import BottomNav from '../components/ui/BottomNav';
 import QuickActions from '../components/ui/QuickActions';
 import UnderlineTabs from '../components/ui/UnderlineTabs';
-import { CircleHelp, Heart, TrendingUp, Trophy, Leaf, Flame, RefreshCw, Flag, CirclePlus, Pencil, MessageSquareText, SendHorizontal } from 'lucide-react';
+import StickyAnchors, { ANCHOR_SECTION } from '../components/ui/StickyAnchors';
+import SectionTitle from '../components/ui/SectionTitle';
+import Disclosure from '../components/ui/Disclosure';
+import PhaseTimeline from '../components/PhaseTimeline';
+import { CircleHelp, Heart, TrendingUp, Trophy, RefreshCw, Flag, CirclePlus, Pencil, MessageSquareText, SendHorizontal } from 'lucide-react';
 import Stat from '../components/ui/Stat';
 import { SportDot } from '../components/ui/sport';
 import ProfileIdentityCard from '../components/ProfileIdentityCard';
@@ -78,7 +81,10 @@ const TABS = [
 // de `activeTab`, simple navigation locale à cet onglet. "records" a été déplacé dans
 // l'onglet Profil (voir PROFILE_SUB_TABS plus bas) : c'est une donnée de suivi de
 // l'athlète dans le temps, pas un outil ponctuel comme la météo ou la pression des pneus.
-const TOOLS_SUB_TABS = ['paces', 'nutrition', 'transitions', 'weather', 'route', 'tirePressure', 'equipment'];
+// « guide » (Guide saison) n'apparaît que si le plan importé en contient un ; « transitions » est
+// l'id historique du sous-onglet « Matériel de course » (components/RaceGear.js) ; « equipment » =
+// « Mes équipements » (suivi d'usure).
+const TOOLS_SUB_TABS = ['guide', 'paces', 'nutrition', 'transitions', 'weather', 'route', 'tirePressure', 'equipment'];
 
 // Sous-onglets de l'onglet Profil — Santé (mesures + historique), Progression (charge
 // d'entraînement/volume) et Records (courbe de puissance + PR Strava, ex-sous-onglet
@@ -193,29 +199,26 @@ function QuestionnaireSummary({ constraints: c, profile, onEdit }) {
     ['Disponibilité', `semaine ${fmtCapMin(c.dayCaps?.weekday)} · week-end ${fmtCapMin(c.dayCaps?.weekend)}`],
   ];
   return (
-    <div className="bg-ink-900 border border-ink-800 rounded-2xl p-3.5 space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold text-ink-100">Mon questionnaire</span>
-        <button type="button" onClick={onEdit} className="min-h-[34px] px-2.5 rounded-lg border border-ink-800 text-xs font-bold text-ink-300">Refaire</button>
-      </div>
+    <div className="space-y-3">
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
-            <dt className="text-ink-500">{k}</dt>
+            <dt className="text-ink-400">{k}</dt>
             <dd className="text-ink-100 font-medium">{v}</dd>
           </div>
         ))}
-        <dt className="text-ink-500">Mesures</dt>
+        <dt className="text-ink-400">Mesures</dt>
         <dd className="text-ink-100 font-medium">
           {metrics.map(([k, v]) => `${k} ${v || '—'}`).join(' · ')}
         </dd>
       </dl>
       <p className="text-[11px] text-ink-500 leading-snug">Mesures issues du Profil (modifiables là-bas). « Refaire » relance le questionnaire complet et génère un nouveau plan.</p>
+      <button type="button" onClick={onEdit} className="min-h-[44px] px-4 rounded-lg border border-ink-700 text-[12px] font-bold text-ink-200">Refaire le questionnaire</button>
     </div>
   );
 }
 
-// Carte "Réglages du plan" (onglet Objectif). CORRECTIF d'ergonomie : l'enregistrement
+// Contenu du repli "Réglages du plan" (onglet Objectif, section Réglages). CORRECTIF d'ergonomie : l'enregistrement
 // fonctionnait, mais rien ne changeait à l'écran (les réglages ne s'appliquent qu'aux
 // semaines générées ensuite) → impression que le bouton n'avait aucun effet. Après
 // enregistrement : résumé de ce qui a changé + bouton pour régénérer tout de suite la
@@ -250,11 +253,8 @@ function PlanSettingsCard({ constraints, onSave, onApplyNextWeek, applying, appl
   const dirty = describeChanges(baseline, draft).length > 0;
 
   return (
-    <div className="bg-ink-900 border border-ink-800 rounded-2xl p-3.5 space-y-3.5">
-      <div>
-        <span className="text-[13px] font-semibold text-ink-100 block">Réglages du plan</span>
-        <p className="text-xs text-ink-400 mt-1 leading-snug">Pris en compte immédiatement par le coach (chat) et par chaque semaine générée ensuite.</p>
-      </div>
+    <div className="space-y-3.5">
+      <p className="text-xs text-ink-400 leading-snug">Pris en compte immédiatement par le coach (chat) et par chaque semaine générée ensuite.</p>
       <PlanPreferencesFields
         showOffDays
         hasSwim={(constraints?.sportType || 'triathlon') === 'triathlon'}
@@ -765,22 +765,10 @@ export default function Home() {
     saveToStorage(STORAGE_KEYS.raceCalendar, removeSeasonRaces(loadFromStorage(STORAGE_KEYS.raceCalendar, [])));
   };
 
-  // Actions rapides (bouton central de la barre du bas).
+  // Menu Outils (bouton central de la barre du bas) : chaque tuile ouvre un sous-onglet de l'onglet
+  // Outils (« guide » = Guide saison).
   const handleQuickAction = (id) => {
     setQuickOpen(false);
-    if (id === 'chat') { setActiveTab('chat'); return; }
-    if (id === 'guide') {
-      setActiveTab('objective');
-      setTimeout(() => document.getElementById('season-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
-      return;
-    }
-    if (id === 'today-session') {
-      const todayName = DAYS_OF_WEEK[(new Date().getDay() + 6) % 7];
-      const first = (workouts?.N || []).find((w) => w.day === todayName && w.type !== 'REPOS');
-      setActiveTab('today');
-      if (first) setSelectedWorkout(first);
-      return;
-    }
     setToolsSubTab(id);
     setActiveTab('tools');
   };
@@ -918,7 +906,7 @@ export default function Home() {
     const info = seasonPlan ? seasonWeekInfo(seasonPlan, mondayOfIso(iso)) : null;
     if (!info) return null;
     const easy = ['decharge', 'transition', 'recovery'].includes(info.kind);
-    return { kind: easy ? 'decharge' : 'charge', index: Number((String(info.label).match(/(\d)\/3/) || [])[1]) || null, label: info.label, phase: info.phase, code: info.code, focus: info.focus, notes: info.notes };
+    return { kind: easy ? 'decharge' : 'charge', index: Number((String(info.label).match(/(\d)\/3/) || [])[1]) || null, label: info.label, phase: info.phase, code: info.code, focus: info.focus, notes: info.notes, hours: info.plannedHours, dplus: info.dplus };
   };
   const activeWeekLoad = useMemo(
     () => seasonLoadFor(weekStartIso) || (constraints?.loadCycle ? weekLoadInfo(constraints.loadCycle, weekStartIso) : null),
@@ -1444,21 +1432,23 @@ export default function Home() {
               ariaLabel="Outils"
               value={toolsSubTab}
               onChange={setToolsSubTab}
-              tabs={TOOLS_SUB_TABS.map((sub) => ({
+              tabs={TOOLS_SUB_TABS.filter((sub) => sub !== 'guide' || seasonPlan?.guide).map((sub) => ({
                 id: sub,
-                label: sub === 'paces' ? 'Allures & chronos'
+                label: sub === 'guide' ? 'Guide saison'
+                  : sub === 'paces' ? 'Allures & chronos'
                   : sub === 'tirePressure' ? t('tools.tirePressureSubTab')
                   : sub === 'equipment' ? t('tools.equipmentSubTab')
                   : sub === 'route' ? t('tools.routeSubTab')
-                  : sub === 'transitions' ? 'Transitions'
+                  : sub === 'transitions' ? 'Matériel de course'
                   : t(`tabs.${sub}`),
               }))}
             />
 
+            {toolsSubTab === 'guide' && seasonPlan?.guide && <SeasonGuide guide={seasonPlan.guide} todayIso={todayIso} />}
             {toolsSubTab === 'nutrition' && (
-              <NutritionPanel profile={profile} trainingPlan={trainingPlan} workouts={workouts} sportType={sportType} constraints={constraints} />
+              <NutritionPanel profile={profile} trainingPlan={trainingPlan} workouts={workouts} sportType={sportType} constraints={constraints} seasonRaces={seasonPlan?.races} seasonGuide={seasonPlan?.guide} />
             )}
-            {toolsSubTab === 'transitions' && <TransitionTrainer sportType={sportType} />}
+            {toolsSubTab === 'transitions' && <RaceGear seasonRaces={seasonPlan?.races} sportType={sportType} />}
             {toolsSubTab === 'weather' && <WeatherPanel />}
             {toolsSubTab === 'route' && <RoutePlanner session={session} />}
             {toolsSubTab === 'paces' && <PaceCalculator profile={profile} />}
@@ -1469,7 +1459,7 @@ export default function Home() {
 
         {/* ONGLET CALENDRIER */}
         {activeTab === 'calendar' && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="space-y-2.5">
               <div className="flex items-center gap-1">
                 <div className="flex-1">
@@ -1500,24 +1490,8 @@ export default function Home() {
               </div>
             </div>
 
-            {activeWeekLoad && (
-              <div className={`rounded-2xl border px-3 py-2 text-xs font-bold flex items-center gap-2 ${
-                activeWeekLoad.kind === 'decharge'
-                  ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-400'
-                  : 'bg-volt-500/10 border-volt-500/30 text-volt-400'
-              }`}>
-                {activeWeekLoad.kind === 'decharge' ? <Leaf size={14} aria-hidden="true" /> : <Flame size={14} aria-hidden="true" />}
-                <span className="flex-1">
-                  {activeWeekLoad.code ? `${activeWeekLoad.code} · ` : ''}{activeWeekLoad.label ? `${activeWeekLoad.label} · ${activeWeekLoad.phase}` : activeWeekLoad.kind === 'decharge' ? 'Semaine de décharge — volume réduit, récupération' : `Semaine de charge ${activeWeekLoad.index}/${LOAD_PATTERNS[constraints.loadCycle.pattern]?.charge}`}
-                  {/* Plan de saison importé : objectif et notes de la semaine. */}
-                  {activeWeekLoad.focus && <span className="block mt-0.5 font-normal text-ink-200 leading-snug">{activeWeekLoad.focus}</span>}
-                  {activeWeekLoad.notes?.length > 0 && activeWeekLoad.notes.map((n, i) => (
-                    <span key={i} className="block mt-1 font-normal text-ink-400 leading-snug">{n}</span>
-                  ))}
-                </span>
-                <InfoTip id="cycle" />
-              </div>
-            )}
+            {/* Nature de la semaine : 2 lignes compactes + accordéon « Détails de la semaine » (objectif et notes). */}
+            <WeekHeader key={weekStartIso} load={activeWeekLoad} />
 
             {!weekWorkouts.some((w) => w.type !== 'REPOS') && onboarded && trainingPlan?.title ? (
               <div className="bg-ink-900 border border-ink-800 rounded-2xl p-5 space-y-3 text-center">
@@ -1592,188 +1566,97 @@ export default function Home() {
 
         {/* ONGLET OBJECTIF */}
         {activeTab === 'objective' && (
-          <div className="space-y-4">
-            <section className="bg-ink-900 border border-ink-800 rounded-2xl p-4 space-y-3.5" aria-label="Objectif en cours">
-              <div className="flex items-start gap-3">
-                <span className="w-10 h-10 rounded-full bg-volt-500/10 text-volt-500 flex items-center justify-center shrink-0" aria-hidden="true">
-                  <Flag size={19} strokeWidth={2.2} />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[12px] text-ink-400">Objectif en cours</p>
-                  <h2 className="text-[17px] font-bold text-ink-50 leading-snug">{trainingPlan?.title || 'Objectif à définir'}</h2>
-                  <p className="text-[13px] text-ink-400">{formatRaceDate(trainingPlan?.date, lang)}</p>
+          <div className="space-y-6">
+            {/* Barre d'ancres collante : seules les sections affichées plus bas y figurent. */}
+            <StickyAnchors
+              ariaLabel="Sections de l'onglet Objectif"
+              items={[
+                { id: 'obj-objectif', label: 'Objectif' },
+                { id: 'obj-courses', label: 'Courses' },
+                ...(seasonPlan?.weeks?.some((w) => w.phase) || trainingPlan?.cycles?.length > 0 ? [{ id: 'obj-phases', label: 'Phases' }] : []),
+                ...(constraints ? [{ id: 'obj-reglages', label: 'Réglages' }] : []),
+              ]}
+            />
+
+            {/* OBJECTIF — la course visée et le compte à rebours. Pas de chrono par discipline : il ne parle
+                que du triathlon, alors que la saison compte aussi un ultra-trail. */}
+            <section id="obj-objectif" className={`${ANCHOR_SECTION} space-y-1.5`} aria-labelledby="obj-objectif-titre">
+              <SectionTitle id="obj-objectif-titre">Objectif</SectionTitle>
+              <div className="bg-ink-900 border border-ink-800 rounded-2xl p-4 space-y-3.5">
+                <div>
+                  <p className="font-display text-xl leading-tight text-ink-50">{trainingPlan?.title || 'Objectif à définir'}</p>
+                  <p className="mt-1 text-[13px] text-ink-400">{formatRaceDate(trainingPlan?.date, lang)}</p>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <Stat value={raceStats.dateIsValid ? raceStats.daysLeft : '—'} label="Jours restants" />
+                  <Stat value={raceStats.dateIsValid ? raceStats.weeksLeft : '—'} label="Semaines" />
+                  <Stat value={`${raceStats.progressPct} %`} label="Progression" />
+                </div>
+                <div className="h-1.5 rounded-full bg-ink-800 overflow-hidden" aria-hidden="true">
+                  <div className="h-full bg-volt-500 rounded-full" style={{ width: `${Math.min(100, Math.max(0, raceStats.progressPct))}%` }} />
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-3">
-                <Stat value={raceStats.dateIsValid ? raceStats.daysLeft : '—'} label="Jours restants" />
-                <Stat value={raceStats.dateIsValid ? raceStats.weeksLeft : '—'} label="Semaines" />
-                <Stat value={`${raceStats.progressPct} %`} label="Progression" />
-              </div>
-              <div className="h-1.5 rounded-full bg-ink-800 overflow-hidden" aria-hidden="true">
-                <div className="h-full bg-volt-500 rounded-full" style={{ width: `${Math.min(100, Math.max(0, raceStats.progressPct))}%` }} />
-              </div>
-              {trainingPlan?.splits && (
-                <div className="flex items-center justify-between text-[13px] text-ink-200 tabular-nums">
-                  {[['NATATION', trainingPlan.splits.nat], ['CYCLISME', trainingPlan.splits.bike], ['C.A.P', trainingPlan.splits.run]].map(([type, v]) => (
-                    <span key={type} className="inline-flex items-center gap-1.5"><SportDot type={type} size={18} /> {v}</span>
-                  ))}
-                </div>
-              )}
             </section>
 
-            {/* Guide de la saison (plan importé) : tout le document de saison, consultable et cherchable. */}
-            {seasonPlan?.guide && <SeasonGuide guide={seasonPlan.guide} todayIso={todayIso} />}
+            {/* COURSES — une ligne par course, fiche dépliable ; chaque course A/B est reliée à sa semaine du plan. */}
+            <section id="obj-courses" className={`${ANCHOR_SECTION} space-y-3`} aria-labelledby="obj-courses-titre">
+              <SectionTitle id="obj-courses-titre">Courses</SectionTitle>
+              <RaceCalendar
+                sportType={sportType}
+                sheets={seasonPlan?.races || []}
+                weeks={seasonPlan?.weeks || []}
+                calendarWeeks={{ [mondayNIso]: 'N', [addDaysIso(mondayNIso, 7)]: 'N+1' }}
+                onOpenWeek={(key) => { setActiveWeek(key); setActiveTab('calendar'); window.scrollTo({ top: 0 }); }}
+              />
+            </section>
 
-            {(constraints?.targetTime || constraints?.triathlonTimes) && (
-              <div className="bg-ink-900 border border-ink-800 rounded-2xl p-4 space-y-3">
-                <span className="text-[13px] font-semibold text-ink-100 block">
-                  Temps visé (cible de progression)
-                </span>
-                <p className="text-[12px] text-ink-400 leading-relaxed">
-                  C'est ce chrono, saisi au questionnaire, que le coach fait progressivement tendre tes allures/watts de
-                  séance à atteindre — pas ton niveau actuel du jour.
-                </p>
-
-                {constraints.sportType === 'triathlon' ? (
-                  <div className="grid grid-cols-3 gap-3">
-                    {[['NATATION', 'Natation', constraints.triathlonTimes?.swim], ['CYCLISME', 'Vélo', constraints.triathlonTimes?.bike], ['C.A.P', 'Course', constraints.triathlonTimes?.run]].map(([type, label, v]) => (
-                      <div key={type}>
-                        <p className="text-[15px] font-semibold text-ink-50 tabular-nums">{v || '—'}</p>
-                        <p className="text-[11px] text-ink-500 mt-0.5 inline-flex items-center gap-1"><SportDot type={type} size={12} /> {label}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <Stat value={constraints.targetTime || '—'} label="Temps visé" />
-                )}
-
-                {profile?.targetPhysio && (profile.targetPhysio.targetVma || profile.targetPhysio.targetBikeSpeedKmh || profile.targetPhysio.targetSwimPace100) && (
-                  <div className="pt-2 border-t border-ink-800 space-y-1.5">
-                    <span className="text-[11px] text-ink-500 block">Niveau actuel testé → cible déduite</span>
-                    {profile.targetPhysio.targetVma && (
-                      <div className="flex items-center justify-between text-[11px] font-mono">
-                        <span className="text-ink-500">VMA</span>
-                        <span className="text-ink-300">{profile.vma ?? '—'} km/h <span className="text-volt-400">→</span> {profile.targetPhysio.targetVma} km/h</span>
-                      </div>
-                    )}
-                    {profile.targetPhysio.targetSwimPace100 && (
-                      <div className="flex items-center justify-between text-[11px] font-mono">
-                        <span className="text-ink-500">Allure nat.</span>
-                        <span className="text-ink-300">{profile.nat100 ? `${profile.nat100}/100m` : '—'} <span className="text-volt-400">→</span> {profile.targetPhysio.targetSwimPace100}/100m</span>
-                      </div>
-                    )}
-                    {profile.targetPhysio.targetBikeSpeedKmh && (
-                      <div className="flex items-center justify-between text-[11px] font-mono">
-                        <span className="text-ink-500">Vitesse vélo</span>
-                        <span className="text-ink-300">FTP {profile.ftp ?? '—'}W <span className="text-volt-400">→</span> ~{profile.targetPhysio.targetBikeSpeedKmh} km/h visés</span>
-                      </div>
-                    )}
-                    <p className="text-[10px] text-ink-600 leading-relaxed pt-1">
-                      Certaines valeurs manquent ? Les séances de test terrain (VMA, natation, FTP vélo) placées dans ton
-                      plan servent à les mesurer pour affiner cette progression.
-                    </p>
-                  </div>
-                )}
-              </div>
+            {/* PHASES — phases du plan de saison importé, sinon mésocycles du plan généré (components/PhaseTimeline.js). */}
+            {(seasonPlan?.weeks?.some((w) => w.phase) || trainingPlan?.cycles?.length > 0) && (
+              <section id="obj-phases" className={`${ANCHOR_SECTION} space-y-3`} aria-labelledby="obj-phases-titre">
+                <SectionTitle id="obj-phases-titre">Phases</SectionTitle>
+                <PhaseTimeline seasonWeeks={seasonPlan?.weeks} cycles={trainingPlan?.cycles} todayIso={todayIso} />
+              </section>
             )}
 
+            {/* RÉGLAGES — questionnaire et réglages du plan (cycle charge/décharge, priorités, infos pour
+                le coach), repliés par défaut. Modifiables sans régénérer : pris en compte par le chat et la
+                prochaine génération de semaine (voir components/PlanPreferencesFields.js). */}
             {constraints && (
-              <RaceTimePredictor sportType={sportType} constraints={constraints} profile={profile} stravaActivities={stravaActivities} />
-            )}
-
-            <RaceCalendar sportType={sportType} sheets={seasonPlan?.races || []} />
-
-            <RaceExecutionPlan constraints={constraints} profile={profile} onGoToNutrition={() => { setActiveTab('tools'); setToolsSubTab('nutrition'); }} />
-
-            {trainingPlan?.cycles?.length > 0 && (
-              <div className="bg-ink-900 border border-ink-800 rounded-2xl p-4 space-y-1">
-                <span className="text-[13px] font-semibold text-ink-100 block mb-1">
-                  Périodisation — {trainingPlan.cycles.length} mésocycles
-                </span>
-                <p className="text-[10px] text-ink-500 mb-3 leading-relaxed">
-                  Ta préparation s'enchaîne en plusieurs phases distinctes (base, développement, affûtage…), jamais un seul bloc uniforme.
-                </p>
-                <div className="relative">
-                  {trainingPlan.cycles.map((c, idx) => {
-                    const isLast = idx === trainingPlan.cycles.length - 1;
-                    // Statut recalculé EN DIRECT à partir des dates (les plans plus anciens,
-                    // sans dates enregistrées, gardent le statut d'origine).
-                    const status = c.startDate && c.endDate
-                      ? (todayIso > c.endDate ? 'Terminé' : todayIso >= c.startDate ? 'En cours' : 'À venir')
-                      : c.status;
-                    const isCurrent = status === 'En cours';
-                    return (
-                      <div key={c.id} className="relative flex gap-3 pb-4 last:pb-0">
-                        {!isLast && (
-                          <span className="absolute left-[7px] top-4 bottom-0 w-px bg-ink-700" />
-                        )}
-                        <span
-                          className={`relative z-10 mt-0.5 shrink-0 w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                            isCurrent
-                              ? 'bg-volt-500 border-volt-300 shadow-glow-sm'
-                              : status === 'Terminé'
-                              ? 'bg-emerald-500 border-emerald-300'
-                              : 'bg-ink-950 border-ink-600'
-                          }`}
-                        />
-                        <div className={`flex-1 rounded-xl p-2.5 border ${isCurrent ? 'bg-volt-500/10 border-volt-500/40' : 'bg-ink-950 border-ink-800'}`}>
-                          <div className="flex items-center justify-between gap-2">
-                            <p className={`font-bold text-xs ${isCurrent ? 'text-ink-50' : 'text-ink-200'}`}>{c.name}</p>
-                            <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                              isCurrent ? 'bg-volt-500/15 border-volt-500 text-volt-300' :
-                              status === 'Terminé' ? 'bg-emerald-950 border-emerald-800 text-emerald-400' :
-                              'bg-ink-900 border-ink-800 text-ink-500'
-                            }`}>
-                              {status}
-                            </span>
-                          </div>
-                          <p className="text-ink-500 font-mono text-[10px] mt-0.5">{c.dates}</p>
-                          {c.guidance && (
-                            <p className={`text-[10px] leading-relaxed mt-1.5 pt-1.5 border-t ${
-                              isCurrent ? 'text-ink-200 border-volt-500/20' : 'text-ink-500 border-ink-800'
-                            }`}>
-                              {c.guidance}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+              <section id="obj-reglages" className={`${ANCHOR_SECTION} space-y-1.5`} aria-labelledby="obj-reglages-titre">
+                <SectionTitle id="obj-reglages-titre">Réglages</SectionTitle>
+                <div className="bg-ink-900 border border-ink-800 rounded-2xl px-3.5 divide-y divide-ink-800">
+                  <Disclosure title="Mon questionnaire" bodyClassName="pb-3.5">
+                    <QuestionnaireSummary
+                      constraints={constraints}
+                      profile={profile}
+                      onEdit={() => {
+                        if (!window.confirm('Refaire le questionnaire génère un nouveau plan complet. Continuer ?')) return;
+                        setWizardError(null);
+                        setShowWizard(true);
+                      }}
+                    />
+                  </Disclosure>
+                  <Disclosure title="Réglages du plan" bodyClassName="pb-3.5">
+                    <PlanSettingsCard
+                      constraints={constraints}
+                      onApplyNextWeek={() => handleGenerateWeek('N+1')}
+                      applying={generatingWeek === 'N+1'}
+                      applyError={weekGenError}
+                      nextWeekLabel={weekNumberN1}
+                      onSave={(prefs) => setConstraints((prev) => ({
+                        ...prev,
+                        loadCycle: buildLoadCycle(prefs.loadCyclePattern || 'none', prefs.loadCycleWeek, localISODate()),
+                        focusAreas: prefs.focusAreas || [],
+                        coachNotes: prefs.coachNotes || '',
+                        dayCaps: prefs.dayCaps || null,
+                        offDays: prefs.offDays ?? prev.offDays,
+                        hasExistingTrainingBase: Boolean(prefs.hasExistingTrainingBase),
+                        swimMinMeters: prefs.swimMinMeters ?? null,
+                      }))}
+                    />
+                  </Disclosure>
                 </div>
-              </div>
-            )}
-            {/* RÉGLAGES DU PLAN — cycle charge/décharge, priorités, infos pour le coach.
-                Modifiables sans régénérer : pris en compte par le chat et la prochaine
-                génération de semaine (voir components/PlanPreferencesFields.js). */}
-            {constraints && (
-              <QuestionnaireSummary
-                constraints={constraints}
-                profile={profile}
-                onEdit={() => {
-                  if (!window.confirm('Refaire le questionnaire génère un nouveau plan complet. Continuer ?')) return;
-                  setWizardError(null);
-                  setShowWizard(true);
-                }}
-              />
-            )}
-            {constraints && (
-              <PlanSettingsCard
-                constraints={constraints}
-                onApplyNextWeek={() => handleGenerateWeek('N+1')}
-                applying={generatingWeek === 'N+1'}
-                applyError={weekGenError}
-                nextWeekLabel={weekNumberN1}
-                onSave={(prefs) => setConstraints((prev) => ({
-                  ...prev,
-                  loadCycle: buildLoadCycle(prefs.loadCyclePattern || 'none', prefs.loadCycleWeek, localISODate()),
-                  focusAreas: prefs.focusAreas || [],
-                  coachNotes: prefs.coachNotes || '',
-                  dayCaps: prefs.dayCaps || null,
-                  offDays: prefs.offDays ?? prev.offDays,
-                  hasExistingTrainingBase: Boolean(prefs.hasExistingTrainingBase),
-                  swimMinMeters: prefs.swimMinMeters ?? null,
-                }))}
-              />
+              </section>
             )}
           </div>
         )}

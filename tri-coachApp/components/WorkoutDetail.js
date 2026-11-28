@@ -6,6 +6,9 @@ import { isoDateToDayName } from '../lib/stravaMatch';
 import InfoTip from './help/InfoTip';
 import { X, CircleCheck, Footprints, Lightbulb, Mountain, Target } from 'lucide-react';
 import { sportMeta, SportDot } from './ui/sport';
+import SectionTitle from './ui/SectionTitle';
+import NoteList from './ui/NoteList';
+import { formatNotes } from '../lib/notesFormat';
 
 // Point 3 — Ajustement des séances selon la météo réelle (façon EnviroNorm de TriDot).
 // Uniquement pour la séance du JOUR (pas de sens d'ajuster une allure pour dans 3
@@ -116,7 +119,7 @@ function IntervalBars({ desc }) {
           <div
             key={i}
             title={b.label}
-            className={`h-5 min-w-[18px] px-1 rounded flex items-center justify-center text-[9px] font-mono font-bold ${
+            className={`h-5 min-w-[18px] px-1 rounded flex items-center justify-center text-[10px] font-mono font-bold ${
               b.isRecovery
                 ? 'border border-ink-600 text-ink-400'
                 : 'bg-volt-500 text-white'
@@ -126,12 +129,12 @@ function IntervalBars({ desc }) {
           </div>
         ))}
         {truncated && (
-          <div className="h-5 px-1.5 rounded flex items-center justify-center text-[9px] font-mono font-bold text-ink-500 border border-dashed border-ink-700">
+          <div className="h-5 px-1.5 rounded flex items-center justify-center text-[10px] font-mono font-bold text-ink-500 border border-dashed border-ink-700">
             +{parsed.blocks.length - MAX_BLOCKS}
           </div>
         )}
       </div>
-      <p className="text-[9px] text-ink-500 mt-1.5">
+      <p className="text-[10px] text-ink-500 mt-1.5">
         <span className="inline-block w-2 h-2 bg-volt-500 rounded-sm align-middle mr-1" />effort
         <span className="inline-block w-2 h-2 border border-ink-600 rounded-sm align-middle ml-2 mr-1" />récup
       </p>
@@ -229,23 +232,24 @@ function SessionValidation({ workout, existingFeedback, pendingAdjustment, onSub
   );
 }
 
-// "Feuille de club" (revoit la présentation de la séance demandée) : jusqu'ici, "desc"
-// s'affichait comme un bloc de texte brut unique (whitespace-pre-line) — lisible, mais
-// rien ne distinguait visuellement Échauffement / Corps de séance / Total, contrairement
-// à une vraie feuille de séance de club (voir capture fournie : blocs bien séparés,
-// en-têtes colorés, total mis en avant). On découpe maintenant "desc" via
-// parseClubSessionDesc (lib/workouts.js) et on rend chaque bloc séparément, avec le
-// total (natation) mis en avant comme un vrai badge plutôt que noyé dans le texte.
-// Si le texte ne suit pas ce formalisme (ex: vieille séance générée avant la refonte,
-// ou séance REPOS), on retombe sur l'ancien rendu texte brut — jamais de section vide.
-function SeriesLines({ text }) {
-  const lines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
+// "Feuille de club" : "desc" est découpé via parseClubSessionDesc (lib/workouts.js) en
+// Échauffement / Corps de séance / Retour au calme, le total (natation) étant mis en avant.
+// Chaque bloc est une liste (lib/notesFormat.js) : une ligne du texte d'origine = une puce, le
+// début de ligne avant « : » en gras, les phrases longues découpées. Si le texte ne suit pas ce
+// formalisme (ex: vieille séance générée avant la refonte, ou séance REPOS), on retombe sur la
+// même liste appliquée au texte entier — jamais de section vide.
+//
+// Section titrée (filet en pointillés) ; `right` = repère à droite du titre (ex. total).
+function Block({ title, right, text, icon }) {
+  const items = formatNotes(text);
+  if (!items.length) return null;
   return (
-    <div className="space-y-1">
-      {lines.map((line, i) => (
-        <p key={i} className="text-[13px] text-ink-100 leading-snug tabular-nums">{line}</p>
-      ))}
-    </div>
+    <section>
+      <SectionTitle right={right}>
+        {icon ? <span className="inline-flex items-center gap-1.5">{icon}{title}</span> : title}
+      </SectionTitle>
+      <div className="pt-2"><NoteList items={items} /></div>
+    </section>
   );
 }
 
@@ -262,38 +266,26 @@ function splitCooldown(main) {
 function ClubSessionSheet({ desc }) {
   const parsed = parseClubSessionDesc(desc);
   if (!parsed) {
-    return (
-      <div className="bg-ink-950 p-3 rounded-xl border border-ink-800 text-xs text-ink-300 leading-relaxed whitespace-pre-line">
-        {desc}
-      </div>
-    );
+    const items = formatNotes(desc);
+    return items.length ? <NoteList items={items} /> : null;
   }
   const { main, cooldown } = splitCooldown(parsed.main);
   return (
-    <div className="rounded-xl border border-ink-800 overflow-hidden">
-      {parsed.warmup && (
-        <div className="bg-ink-950 border-b border-ink-800 p-2.5">
-          <span className="text-[11px] font-extrabold uppercase italic tracking-wide text-ink-400 block mb-1">Échauffement</span>
-          <SeriesLines text={parsed.warmup} />
-        </div>
-      )}
-      <div className="bg-ink-950 p-2.5 relative">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-[11px] font-extrabold uppercase italic tracking-wide text-volt-500">Corps de séance</span>
-          {parsed.total && (
-            <span className="text-[11px] font-semibold text-volt-500 bg-volt-500/10 px-2 py-0.5 rounded-full tabular-nums">
-              Total {parsed.total}
-            </span>
-          )}
-        </div>
-        <SeriesLines text={main} />
-      </div>
-      {cooldown && (
-        <div className="bg-ink-950 border-t border-ink-800 p-2.5">
-          <span className="text-[12px] font-semibold text-ink-400 block mb-1">Retour au calme</span>
-          <SeriesLines text={cooldown} />
-        </div>
-      )}
+    <div className="space-y-4">
+      <Block title="Échauffement" text={parsed.warmup} />
+      <Block
+        title="Corps de séance"
+        text={main}
+        right={parsed.total && (
+          <span
+            className="skew-utr-bg px-2 py-0.5 text-[11px] font-bold text-volt-500 tabular-nums"
+            style={{ '--skew-bg': 'rgba(48,123,191,0.16)' }}
+          >
+            Total {parsed.total}
+          </span>
+        )}
+      />
+      <Block title="Retour au calme" text={cooldown} />
     </div>
   );
 }
@@ -329,19 +321,9 @@ function SeasonPlanExtras({ workout, part }) {
   }
   if (!workout.treadmill && !workout.notes) return null;
   return (
-    <div className="space-y-2">
-      {workout.treadmill && (
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-2.5">
-          <span className="text-[12px] font-semibold text-emerald-500 mb-1 flex items-center gap-1.5"><Footprints size={14} aria-hidden="true" /> Version tapis</span>
-          <p className="text-[12px] text-ink-200 leading-snug">{workout.treadmill}</p>
-        </div>
-      )}
-      {workout.notes && (
-        <div className="rounded-xl border border-ink-800 bg-ink-950 p-2.5">
-          <span className="text-[11px] font-extrabold uppercase italic tracking-wide text-ink-300 mb-1 flex items-center gap-1.5"><Lightbulb size={14} aria-hidden="true" /> À retenir</span>
-          <p className="text-[12px] text-ink-300 leading-snug">{workout.notes}</p>
-        </div>
-      )}
+    <div className="space-y-4">
+      <Block title="Version tapis" text={workout.treadmill} icon={<Footprints size={14} aria-hidden="true" />} />
+      <Block title="À retenir" text={workout.notes} icon={<Lightbulb size={14} aria-hidden="true" />} />
     </div>
   );
 }
@@ -361,10 +343,10 @@ function FieldsGrid({ workout, title, dimmed }) {
         <p className="text-[10px] text-ink-400 italic leading-snug mb-2 flex items-start gap-1"><span className="flex-1">ⓘ {workout.autoNote}</span><InfoTip id="note_auto" /></p>
       )}
       {workout.structure && (
-        <div className="bg-volt-500/5 border border-volt-500/20 p-2.5 rounded-lg mb-2">
-          <span className="text-[11px] text-volt-500 font-extrabold uppercase italic tracking-wide mb-0.5 flex items-center gap-1">Structure de la séance <InfoTip id="notation" /></span>
-          <p className="text-[11px] text-ink-200 leading-relaxed">{workout.structure}</p>
-        </div>
+        <section className="mb-3">
+          <SectionTitle right={<span className="self-center"><InfoTip id="notation" /></span>}>Structure de la séance</SectionTitle>
+          <div className="pt-2"><NoteList items={formatNotes(workout.structure)} /></div>
+        </section>
       )}
       <div className="grid grid-cols-2 gap-x-3 gap-y-3 bg-ink-950 rounded-2xl p-3">
         {fields.map((f) => (

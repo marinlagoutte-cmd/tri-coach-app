@@ -11,7 +11,7 @@
 // donc plus aucun mélange possible entre les fichiers JS/CSS hashés d'un ancien
 // build (qui n'existent plus côté serveur après un nouveau déploiement) et ceux
 // du build actuel — c'est ce mélange qui causait le bug d'affichage (CSS introuvable).
-const CACHE_VERSION = 'local-1795681576647';
+const CACHE_VERSION = 'local-1795864155942';
 const CACHE_NAME = `tricoach-${CACHE_VERSION}`;
 
 // Un minimum de fichiers connus à l'avance (pas de hash de build) : le reste
