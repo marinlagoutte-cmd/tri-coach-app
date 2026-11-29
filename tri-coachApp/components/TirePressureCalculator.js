@@ -11,6 +11,13 @@ import {
   PRIORITY_OPTIONS,
   HOOKLESS_MAX_BAR,
 } from '../lib/tirePressure';
+import { RIMS } from '../lib/tireCatalog';
+import { tireById, rimById, tireModels, groupBy, inputsFromSetup, fitWarnings, AEROAD_SETUP } from '../lib/tirePicker';
+
+const TIRE_MODELS = tireModels();
+const RIM_GROUPS = groupBy(RIMS, (r) => r.brand);
+const TIRE_GROUPS = groupBy(TIRE_MODELS, (m) => m.brand);
+const modelOf = (tireId) => TIRE_MODELS.find((m) => m.widths.some((w) => w.id === tireId)) || null;
 
 const DEFAULT_INPUTS = {
   systemWeightKg: 75,
@@ -24,7 +31,38 @@ const DEFAULT_INPUTS = {
   loadDistribution: 'neutral',
   knownMaxBar: '',
   hookless: false,
+  // Matériel choisi dans le catalogue (lib/tireCatalog.js) : remplit tout seul largeur réelle, type, carcasse, hookless et pression max.
+  rimId: '',
+  frontTireId: '',
+  rearDifferent: false,
+  rearTireId: '',
+  rearTireWidthMm: null,
+  rearKnownMaxBar: null,
 };
+
+/** Recalcule les entrées déduites du matériel (jante + pneu avant + pneu arrière éventuel) ; sans pneu choisi, rien n'est touché. */
+function applySetup(prev, changes) {
+  const next = { ...prev, ...changes };
+  const rim = rimById(next.rimId);
+  const front = tireById(next.frontTireId);
+  const patch = {};
+  if (rim) {
+    if (rim.hookless !== null && rim.hookless !== undefined) patch.hookless = Boolean(rim.hookless);
+    if (rim.internalMm) patch.rimInternalWidthMm = rim.internalMm;
+  }
+  if (front) {
+    const f = inputsFromSetup(front, rim);
+    Object.assign(patch, { tireWidthMm: f.tireWidthMm, tireType: f.tireType, carcass: f.carcass, knownMaxBar: f.maxBar ?? '' });
+  }
+  const rear = next.rearDifferent ? tireById(next.rearTireId) : null;
+  if (rear) {
+    const r = inputsFromSetup(rear, rim);
+    Object.assign(patch, { rearTireWidthMm: r.tireWidthMm, rearKnownMaxBar: r.maxBar });
+  } else {
+    Object.assign(patch, { rearTireWidthMm: null, rearKnownMaxBar: null });
+  }
+  return { ...next, ...patch };
+}
 
 function Slider({ label, value, unit, min, max, step, onChange }) {
   return (
@@ -84,7 +122,31 @@ export default function TirePressureCalculator() {
     });
   };
 
-  const knownMaxBar = inputs.knownMaxBar === '' || inputs.knownMaxBar === null ? null : Number(inputs.knownMaxBar);
+  const setup = (changes) => {
+    setInputs((prev) => {
+      const next = applySetup(prev, changes);
+      saveToStorage(STORAGE_KEYS.tirePressureInputs, next);
+      return next;
+    });
+  };
+  const rim = rimById(inputs.rimId);
+  const frontTire = tireById(inputs.frontTireId);
+  const rearTire = inputs.rearDifferent ? tireById(inputs.rearTireId) : null;
+  const frontModel = modelOf(inputs.frontTireId);
+  const rearModel = modelOf(inputs.rearTireId);
+  const warnings = [
+    ...fitWarnings({ tire: frontTire, rim, systemWeightKg: inputs.systemWeightKg }),
+    ...(rearTire ? fitWarnings({ tire: rearTire, rim, systemWeightKg: inputs.systemWeightKg }).filter((w) => !w.startsWith('Poids système')).map((w) => `Arrière : ${w}`) : []),
+  ];
+  const pickModel = (key, field, currentId) => {
+    const m = TIRE_MODELS.find((x) => x.key === key);
+    if (!m) { setup({ [field]: '' }); return; }
+    const nominal = tireById(currentId)?.nominalWidthMm ?? 28;
+    const nearest = m.widths.reduce((best, w) => (Math.abs(w.nominalMm - nominal) < Math.abs(best.nominalMm - nominal) ? w : best), m.widths[0]);
+    setup({ [field]: nearest.id });
+  };
+
+  const knownMaxBar = inputs.knownMaxBar === '' || inputs.knownMaxBar === null || inputs.knownMaxBar === undefined ? null : Number(inputs.knownMaxBar);
 
   const result = useMemo(() => computeTirePressure({
     systemWeightKg: inputs.systemWeightKg,
@@ -97,6 +159,8 @@ export default function TirePressureCalculator() {
     loadDistribution: inputs.loadDistribution,
     hookless: inputs.hookless,
     knownMaxBar,
+    rearTireWidthMm: inputs.rearTireWidthMm || null,
+    rearKnownMaxBar: inputs.rearKnownMaxBar ?? null,
   }), [inputs, knownMaxBar]);
 
   // Cohérence largeur pneu / largeur interne de jante — purement informatif, n'influence
@@ -108,6 +172,95 @@ export default function TirePressureCalculator() {
       <div className="flex items-center justify-between">
         <span className="text-[13px] font-semibold text-ink-100 block">{t('tirePressure.title')}</span>
         <span className="text-[10px] text-ink-500">{t('tirePressure.methodTag')}</span>
+      </div>
+
+      <div className="border border-ink-800 rounded-xl p-3 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-bold text-ink-100">Mon matériel</span>
+          <button type="button" onClick={() => setup({ ...AEROAD_SETUP, rearDifferent: true })} className="text-[11px] font-semibold text-volt-500 min-h-[32px]">
+            Mon Aeroad
+          </button>
+        </div>
+        <p className="text-[10px] text-ink-500 -mt-2">Choisis ta jante et ton pneu : la largeur réelle, le type, la carcasse, le hookless et la pression maximale se remplissent d'après les données des fabricants.</p>
+
+        <div>
+          <label className="text-xs text-ink-400 block mb-1">Jante / roue</label>
+          <select value={inputs.rimId || ''} onChange={(e) => setup({ rimId: e.target.value })} className="w-full bg-ink-950 border border-ink-800 rounded-xl p-2.5 text-xs text-ink-50">
+            <option value="">Autre / saisie manuelle</option>
+            {RIM_GROUPS.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.items.map((r) => <option key={r.id} value={r.id}>{r.model} · {r.internalMm ? `${r.internalMm} mm int.` : 'largeur interne ?'}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-[1fr_84px] gap-2">
+          <div>
+            <label className="text-xs text-ink-400 block mb-1">{inputs.rearDifferent ? 'Pneu avant' : 'Pneu'}</label>
+            <select value={frontModel?.key || ''} onChange={(e) => pickModel(e.target.value, 'frontTireId', inputs.frontTireId)} className="w-full bg-ink-950 border border-ink-800 rounded-xl p-2.5 text-xs text-ink-50">
+              <option value="">Autre / saisie manuelle</option>
+              {TIRE_GROUPS.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.items.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-ink-400 block mb-1">Largeur</label>
+            <select value={inputs.frontTireId || ''} disabled={!frontModel} onChange={(e) => setup({ frontTireId: e.target.value })} className="w-full bg-ink-950 border border-ink-800 rounded-xl p-2.5 text-xs text-ink-50 disabled:opacity-50">
+              {!frontModel && <option value="">—</option>}
+              {(frontModel?.widths || []).map((w) => <option key={w.id} value={w.id}>{w.nominalMm} mm</option>)}
+            </select>
+          </div>
+        </div>
+
+        <label className="flex items-center gap-2 text-xs text-ink-300 min-h-[32px]">
+          <input type="checkbox" checked={Boolean(inputs.rearDifferent)} onChange={(e) => setup({ rearDifferent: e.target.checked, rearTireId: e.target.checked ? (inputs.rearTireId || inputs.frontTireId) : '' })} className="accent-volt-500" />
+          Pneu arrière différent de l'avant
+        </label>
+        {inputs.rearDifferent && (
+          <div className="grid grid-cols-[1fr_84px] gap-2">
+            <div>
+              <label className="text-xs text-ink-400 block mb-1">Pneu arrière</label>
+              <select value={rearModel?.key || ''} onChange={(e) => pickModel(e.target.value, 'rearTireId', inputs.rearTireId)} className="w-full bg-ink-950 border border-ink-800 rounded-xl p-2.5 text-xs text-ink-50">
+                <option value="">Autre / saisie manuelle</option>
+                {TIRE_GROUPS.map((g) => (
+                  <optgroup key={g.label} label={g.label}>
+                    {g.items.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-ink-400 block mb-1">Largeur</label>
+              <select value={inputs.rearTireId || ''} disabled={!rearModel} onChange={(e) => setup({ rearTireId: e.target.value })} className="w-full bg-ink-950 border border-ink-800 rounded-xl p-2.5 text-xs text-ink-50 disabled:opacity-50">
+                {!rearModel && <option value="">—</option>}
+                {(rearModel?.widths || []).map((w) => <option key={w.id} value={w.id}>{w.nominalMm} mm</option>)}
+              </select>
+            </div>
+          </div>
+        )}
+
+        {(frontTire || rim) && (
+          <div className="text-[11px] text-ink-400 leading-snug space-y-1">
+            {frontTire && (
+              <p>
+                Largeur réelle estimée (±1 mm) : <strong className="text-ink-100">{inputs.tireWidthMm} mm</strong>
+                {inputs.rearTireWidthMm ? <> à l'avant, <strong className="text-ink-100">{inputs.rearTireWidthMm} mm</strong> à l'arrière</> : null}
+                {rim?.internalMm ? ` sur jante de ${rim.internalMm} mm` : ''} · pression max {knownMaxBar ? `${knownMaxBar} bar` : 'non publiée'}
+                {inputs.rearKnownMaxBar && inputs.rearKnownMaxBar !== knownMaxBar ? ` (arrière ${inputs.rearKnownMaxBar} bar)` : ''}.
+              </p>
+            )}
+            {(frontTire?.verified === false || rim?.verified === false) && (
+              <p className="text-ink-500">Certaines données de ce matériel ne sont pas confirmées par le fabricant ; vérifie le flanc du pneu et la notice de la jante.</p>
+            )}
+          </div>
+        )}
+        {warnings.map((w) => (
+          <p key={w} className="text-[11px] text-amber-400 bg-amber-950/30 border border-amber-800/60 rounded-xl p-2.5">{w}</p>
+        ))}
       </div>
 
       <Slider

@@ -1,244 +1,135 @@
 // pages/api/plan-route.js
 //
-// Planificateur de parcours vélo — demande explicite de l'athlète : depuis un point de
-// départ et une distance, tracer une boucle qui optimise le vent (dos/face) et tient
-// compte des routes populaires (Strava + réseau cyclable OSM), avec la même IA que le
-// reste de l'app (Gemini + Groq) pour le choix final et la stratégie course.
+// Générateur de boucles tous sports (vélo route, gravel, VTT, course, trail) : depuis un point de
+// départ, un sport et une distance, renvoie des boucles candidates avec leurs mesures serveur
+// (vent à vélo, part sur itinéraires balisés OSM). Le classement final se fait dans le navigateur,
+// qui ajoute la « familiarité » (lieux déjà parcourus d'après les fichiers de l'athlète).
 //
-// ORCHESTRATION (voir en-tête des modules pour le détail de chaque étape) :
-//   1. lib/routing.js       — génère N boucles candidates (OpenRouteService, round-trip)
-//   2. lib/routePlanning.js — score chaque candidat sur le vent (Open-Meteo, même méthode
-//                             que components/WeatherRadarMap.js) et la popularité
-//   3. lib/strava.js + lib/osmCycleRoutes.js — les deux sources de popularité (voir
-//                             lib/routePlanning.js pour pourquoi les deux, pas une seule)
-//   4. lib/coGeneration.js:coPickRoute — Gemini + Groq valident/choisissent + narrent
-//   5. lib/gpx.js:buildGPX  — export du parcours vainqueur
+// CONFORMITÉ STRAVA (28/11/2026) : cette route n'utilise plus AUCUNE donnée Strava (segments,
+// effort_count, activités, polylines, jeton) et n'envoie plus rien à une IA. Strava API Policy 2026
+// (https://www.strava.com/legal/api_policy) : §5.3 interdit les données Strava, même dérivées, dans
+// une application d'IA (l'ancien flux segments -> Gemini/Groq y tombait) ; §6.2 limite le cache des
+// données Strava à 7 jours. Le serveur ne reçoit jamais les traces de l'athlète : la familiarité est
+// calculée côté client (lib/heatmap/familiarity.js).
 //
-// Le compte Strava est OPTIONNEL ici (contrairement à pages/api/strava/sync.js) : si
-// l'athlète n'a pas lié Strava, ou si le token est absent/invalide, on continue avec la
-// seule popularité OSM plutôt que de bloquer toute la fonctionnalité — cohérent avec le
-// reste de l'app, qui ne bloque jamais un athlète faute d'une intégration optionnelle.
-import { fetchRoundTripCandidates } from '../../lib/routing';
-import { scoreRouteWind, routeBoundingBox, coverageFraction, combinePopularityScore, rankCandidates } from '../../lib/routePlanning';
-import { exploreSegments, fetchSegmentDetail, ensureValidStravaToken } from '../../lib/strava';
-import { fetchOsmCycleNetworkPoints } from '../../lib/osmCycleRoutes';
-import { buildGPX } from '../../lib/gpx';
-import { coPickRoute } from '../../lib/coGeneration';
-import { getAdminClient } from '../../lib/athleteContext';
+// ORCHESTRATION :
+//   1. lib/routing.js         — boucles candidates (OpenRouteService : round_trip, ou points de passage
+//                               au-delà de 100 km demandés à ORS)
+//   2. lib/routePlanning.js   — vent (Open-Meteo, vélo seulement) et recouvrement des itinéraires OSM
+//   3. lib/osmCycleRoutes.js  — itinéraires officiels OSM (route=bicycle/mtb/hiking, Overpass)
+// Les candidats partent allégés (thinRoute) : pas de GPX côté serveur, le client le construit.
+import { fetchLoopCandidates } from '../../lib/routing';
+import { LOOP_SPORTS, scoreRouteWind, routeBoundingBox, coverageFraction, resampleRoute, thinRoute } from '../../lib/routePlanning';
+import { fetchOsmRoutePoints } from '../../lib/osmCycleRoutes';
 import { guardAiRoute } from '../../lib/aiGuard';
-import { createClient } from '@supabase/supabase-js';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 const CANDIDATE_COUNT = 4;
-// Nombre de segments Strava (les plus "notables" renvoyés par explore, déjà trié par
-// Strava) dont on va chercher le détail (effort_count) — voir lib/strava.js:fetchSegmentDetail,
-// un appel réseau par segment donc volontairement limité.
-const SEGMENT_DETAIL_LIMIT = 8;
+const OSM_THRESHOLD_KM = 0.05; // un point du tracé à moins de 50 m d'un itinéraire balisé compte comme balisé
+const SAMPLE_STEP_KM = 0.1;
+const MAX_RESPONSE_POINTS = 2500; // par candidat : reste sous la limite de réponse de 4,5 Mo des fonctions Vercel
 
-/**
- * Récupère un token Strava valide pour cet utilisateur, ou `null` si non lié/non
- * configuré — jamais une erreur bloquante (voir commentaire d'en-tête).
- */
-async function tryGetStravaToken(admin, userId) {
-  try {
-    const { data: tokenRow } = await admin
-      .from('strava_tokens')
-      .select('access_token, refresh_token, expires_at')
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (!tokenRow) return null;
-    const { accessToken, refreshToken, expiresAt, refreshed } = await ensureValidStravaToken({
-      accessToken: tokenRow.access_token,
-      refreshToken: tokenRow.refresh_token,
-      expiresAt: tokenRow.expires_at,
-    });
-    if (refreshed) {
-      await admin.from('strava_tokens').update({
-        access_token: accessToken, refresh_token: refreshToken, expires_at: expiresAt, updated_at: new Date().toISOString(),
-      }).eq('user_id', userId);
-    }
-    return accessToken;
-  } catch (e) {
-    console.warn('[plan-route] Strava token indisponible, poursuite sans:', e?.message || e);
-    return null;
-  }
-}
-
-/**
- * Score de popularité Strava [0,1] pour un candidat : explore les segments dans la bbox du
- * TRACÉ COMPLET une seule fois (partagée entre tous les candidats qui se chevauchent
- * géographiquement — économise des appels), pondère chaque segment par sa fréquentation
- * réelle (effort_count, via fetchSegmentDetail sur les plus significatifs), puis mesure la
- * fraction du tracé de CE candidat qui passe à proximité de segments pondérés.
- */
-async function scoreStravaPopularity(accessToken, points) {
-  if (!accessToken) return { score: 0, weightedPoints: [], available: false };
-  try {
-    const bbox = routeBoundingBox(points, 0.02);
-    const segments = await exploreSegments(accessToken, bbox, 'riding');
-    if (!segments.length) return { score: 0, weightedPoints: [], available: true };
-
-    // Détail (effort_count) sur les segments les plus prometteurs uniquement (déjà triés
-    // par Strava dans l'ordre de pertinence pour la zone).
-    const toDetail = segments.slice(0, SEGMENT_DETAIL_LIMIT);
-    const details = await Promise.allSettled(toDetail.map((s) => fetchSegmentDetail(accessToken, s.id)));
-
-    // Un point de référence PAR TRANCHE DE 200 EFFORTS sur le segment (répété), plutôt
-    // qu'un point unique par segment : un segment très fréquenté "pèse" alors plus lourd
-    // dans coverageFraction qu'un segment anecdotique au même endroit géographique — sans
-    // avoir à réécrire coverageFraction pour gérer une pondération explicite.
-    const weightedPoints = [];
-    details.forEach((r, i) => {
-      const seg = toDetail[i];
-      const effortCount = r.status === 'fulfilled' ? (r.value?.effort_count || 0) : 0;
-      const mid = seg.start_latlng && seg.end_latlng
-        ? { lat: (seg.start_latlng[0] + seg.end_latlng[0]) / 2, lon: (seg.start_latlng[1] + seg.end_latlng[1]) / 2 }
-        : null;
-      if (!mid) return;
-      const weight = Math.max(1, Math.round(effortCount / 200));
-      for (let w = 0; w < weight; w++) weightedPoints.push(mid);
-    });
-
-    return { score: weightedPoints.length ? 1 : 0, weightedPoints, available: true };
-  } catch (e) {
-    console.warn('[plan-route] Strava segments indisponibles, poursuite sans:', e?.message || e);
-    return { score: 0, weightedPoints: [], available: false };
-  }
-}
+const round1 = (n) => Math.round(n * 10) / 10;
+const round5 = (n) => Math.round(n * 1e5) / 1e5;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Méthode non autorisée' });
 
-  const { accessToken: supabaseAccessToken, startLat, startLon, startPlaceName, distanceKm, avgSpeedKmh, departure, language } = req.body || {};
-  const lang = language || 'fr';
-
+  const { sport: sportId = 'road', startLat, startLon, distanceKm, avgSpeedKmh, departure } = req.body || {};
+  const sport = LOOP_SPORTS[sportId];
+  if (!sport) return res.status(400).json({ error: 'Sport inconnu.' });
   if (!Number.isFinite(startLat) || !Number.isFinite(startLon)) {
     return res.status(400).json({ error: 'Point de départ invalide.' });
   }
-  if (!Number.isFinite(distanceKm) || distanceKm < 5 || distanceKm > 300) {
-    return res.status(400).json({ error: 'Distance invalide (entre 5 et 300km).' });
+  if (!Number.isFinite(distanceKm) || distanceKm < sport.minKm || distanceKm > sport.maxKm) {
+    return res.status(400).json({ error: `Distance invalide (entre ${sport.minKm} et ${sport.maxKm} km pour ce sport).` });
   }
 
-  // Authentification + limite par compte + quota quotidien (lib/aiGuard.js).
-  const { allowed, retryAfterSec, message: guardMessage, status: guardStatus } = await guardAiRoute(req, { id: 'plan-route', limit: 6, windowMs: 5 * 60_000 });
-  if (!allowed) {
-    return res.status(guardStatus).json({ error: guardMessage });
-  }
+  // Authentification + limite par compte (lib/aiGuard.js). Gardée pour protéger le quota ORS
+  // partagé (2 000 requêtes/jour, 40/minute) : chaque génération en consomme jusqu'à 8. Le compteur
+  // quotidien « IA » de ce garde s'incrémente aussi, bien que la route n'appelle plus d'IA.
+  const { allowed, message: guardMessage, status: guardStatus } = await guardAiRoute(req, { id: 'plan-route', limit: 6, windowMs: 5 * 60_000 });
+  if (!allowed) return res.status(guardStatus).json({ error: guardMessage });
 
   const start = { lat: startLat, lon: startLon };
-  const avgSpeed = Number.isFinite(avgSpeedKmh) && avgSpeedKmh > 0 ? avgSpeedKmh : 28;
-  const departureDate = departure ? new Date(departure) : new Date();
+  const avgSpeed = Number.isFinite(avgSpeedKmh) && avgSpeedKmh > 0 ? avgSpeedKmh : sport.defaultSpeedKmh;
+  const parsedDeparture = departure ? new Date(departure) : new Date();
+  const departureDate = Number.isNaN(parsedDeparture.getTime()) ? new Date() : parsedDeparture;
 
   try {
     // 1) Candidats géométriques (OpenRouteService) — voir lib/routing.js.
-    const { candidates: rawCandidates, errors: routingErrors } = await fetchRoundTripCandidates(start, distanceKm, CANDIDATE_COUNT);
+    const { candidates: rawCandidates, errorCodes, method } = await fetchLoopCandidates(start, distanceKm, CANDIDATE_COUNT, { sport: sport.id });
+    const warnings = [];
 
-    // 2) Token Strava optionnel (voir commentaire d'en-tête — jamais bloquant).
-    let stravaAccessToken = null;
-    if (supabaseAccessToken && supabaseUrl && anonKey) {
-      try {
-        const authClient = createClient(supabaseUrl, anonKey);
-        const { data: userData } = await authClient.auth.getUser(supabaseAccessToken);
-        if (userData?.user?.id) {
-          const admin = getAdminClient();
-          stravaAccessToken = await tryGetStravaToken(admin, userData.user.id);
-        }
-      } catch (e) {
-        console.warn('[plan-route] Session Supabase invalide, poursuite sans Strava:', e?.message || e);
-      }
-    }
-
-    // 3) Popularité Strava : calculée UNE FOIS sur la bbox englobant TOUS les candidats
-    // (ils partent tous du même point et font une distance similaire, donc se chevauchent
-    // largement) plutôt qu'un appel par candidat — économise le quota Strava.
-    const allPoints = rawCandidates.flatMap((c) => c.points);
-    const globalBbox = routeBoundingBox(allPoints, 0.02);
-    const [stravaPop, osmPoints] = await Promise.all([
-      scoreStravaPopularity(stravaAccessToken, allPoints),
-      fetchOsmCycleNetworkPoints(globalBbox).catch((e) => {
-        console.warn('[plan-route] Réseau cyclable OSM indisponible, poursuite sans:', e?.message || e);
-        return [];
-      }),
-    ]);
-
-    // 4) Score vent + popularité PAR candidat.
-    const scored = await Promise.all(rawCandidates.map(async (c) => {
-      const wind = await scoreRouteWind(c.points, avgSpeed, departureDate);
-      const samples = wind.samples;
-      const stravaCoverage = stravaPop.weightedPoints.length ? coverageFraction(samples, stravaPop.weightedPoints, 0.15) : 0;
-      const osmCoverage = osmPoints.length ? coverageFraction(samples, osmPoints, 0.1) : 0;
-      const popularityScore = combinePopularityScore(stravaCoverage, osmCoverage);
-      return { ...c, wind, popularityScore, stravaCoverage, osmCoverage };
-    }));
-
-    const ranked = rankCandidates(scored);
-
-    // 5) Choix final + stratégie course par les deux IA (voir lib/coGeneration.js:coPickRoute)
-    // — sur les 3 meilleurs seulement (prompt plus léger, l'essentiel du tri est déjà fait
-    // déterministiquement, voir lib/gemini.js:pickBestRouteWithAI pour le détail du rôle de l'IA ici).
-    const topCandidates = ranked.slice(0, 3);
-    let aiResult;
+    // 2) Itinéraires balisés OSM : UNE requête Overpass pour la bbox de tous les candidats (ils
+    // partent du même point et se chevauchent largement). Jamais bloquant.
+    const bbox = routeBoundingBox(rawCandidates.flatMap((c) => c.points), 0.02);
+    let osmPoints = null;
     try {
-      aiResult = await coPickRoute({ candidates: topCandidates, startPlaceName, distanceKm, language: lang });
+      osmPoints = await fetchOsmRoutePoints(bbox, sport.osmRoutes);
     } catch (e) {
-      console.warn('[plan-route] Double-check IA indisponible, candidat le mieux classé retenu sans stratégie:', e?.message || e);
-      aiResult = { pickedIndex: 0, strategyNote: '', doubleCheckNote: "Double-check IA indisponible cette fois — candidat le mieux classé par le score déterministe retenu directement." };
+      console.warn('[plan-route] Itinéraires OSM indisponibles, poursuite sans:', e?.message || e);
+      warnings.push('Itinéraires balisés OpenStreetMap indisponibles pour le moment : « % balisé » non calculé.');
     }
 
-    const winnerIndex = Math.min(Math.max(aiResult.pickedIndex ?? 0, 0), topCandidates.length - 1);
-
-    // On renvoie DÉSORMAIS les 3 candidats complets (tracé + vent échantillon par
-    // échantillon + GPX), pas juste le vainqueur + un résumé des 2 autres — demande
-    // explicite de l'athlète : pouvoir naviguer d'un candidat à l'autre (flèches) côté
-    // client, avec à chaque fois la carte, les flèches de vent et le GPX à jour, sans
-    // ré-appeler l'API. `winnerIndex` indique lequel des 3 est le choix retenu par le
-    // double-check IA (voir lib/coGeneration.js:coPickRoute), affiché en premier/mis en
-    // avant côté client mais les 2 autres restent immédiatement consultables.
-    const candidates = topCandidates.map((c) => ({
-      points: c.points.map((p) => ({ lat: p.lat, lon: p.lon, ele: p.ele ?? null })),
-      distanceKm: Math.round(c.distanceKm * 10) / 10,
-      ascentM: c.ascentM,
-      wind: {
-        distTailKm: c.wind.distTailKm,
-        distHeadKm: c.wind.distHeadKm,
-        distCrossKm: c.wind.distCrossKm,
-        netScore: c.wind.netScore,
-        // Échantillons allégés pour l'affichage des flèches de vent sur la carte
-        // (components/RoutePlannerMap.js) — on ne garde que ce qui est utile au rendu,
-        // pas les champs internes de scoring (heading brut, etc.).
-        samples: c.wind.samples
-          .filter((s) => s.impact)
-          .map((s) => ({
-            lat: s.lat,
-            lon: s.lon,
-            distKm: Math.round(s.distKm * 10) / 10,
-            windSpeed: Number.isFinite(s.windSpeed) ? Math.round(s.windSpeed) : null,
-            windDir: s.windDir ?? null,
-            impactType: s.impact.type,
-            eta: s.eta.toISOString(),
-          })),
-      },
-      popularityScore: c.popularityScore,
-      compositeScore: c.compositeScore,
-      gpx: buildGPX(c.points, `Parcours vélo ${Math.round(c.distanceKm)}km`),
+    // 3) Mesures par candidat : % balisé, et vent (vélo seulement — sans sens à pied).
+    let windFailed = false;
+    const candidates = await Promise.all(rawCandidates.map(async (c) => {
+      const osmCoverage = osmPoints ? Math.round(coverageFraction(resampleRoute(c.points, SAMPLE_STEP_KM), osmPoints, OSM_THRESHOLD_KM) * 1000) / 1000 : null;
+      let wind = null;
+      if (sport.windRelevant) {
+        try {
+          const w = await scoreRouteWind(c.points, avgSpeed, departureDate);
+          wind = {
+            distTailKm: w.distTailKm,
+            distHeadKm: w.distHeadKm,
+            distCrossKm: w.distCrossKm,
+            netScore: w.netScore,
+            // Échantillons allégés pour les flèches de vent de la carte (components/RoutePlannerMap.js).
+            samples: w.samples.filter((s) => s.impact).map((s) => ({
+              lat: s.lat,
+              lon: s.lon,
+              distKm: round1(s.distKm),
+              windSpeed: Number.isFinite(s.windSpeed) ? Math.round(s.windSpeed) : null,
+              windDir: s.windDir ?? null,
+              impactType: s.impact.type,
+              eta: s.eta.toISOString(),
+            })),
+          };
+        } catch (e) {
+          windFailed = true;
+          console.warn('[plan-route] Vent indisponible, candidat noté sans:', e?.message || e);
+        }
+      }
+      return {
+        points: thinRoute(c.points, MAX_RESPONSE_POINTS).map((p) => ({ lat: round5(p.lat), lon: round5(p.lon), ele: Number.isFinite(p.ele) ? round1(p.ele) : null })),
+        distanceKm: round1(c.distanceKm),
+        ascentM: c.ascentM,
+        osmCoverage,
+        wind,
+      };
     }));
+
+    if (windFailed) warnings.push('Données de vent indisponibles pour le moment : classement sans le vent.');
+    const dropped = CANDIDATE_COUNT - rawCandidates.length;
+    if (dropped > 0) {
+      const quota = errorCodes.includes('QUOTA');
+      warnings.push(quota
+        ? `Limite de requêtes OpenRouteService atteinte pendant la génération : ${rawCandidates.length} parcours sur ${CANDIDATE_COUNT} seulement. Réessaie dans quelques minutes.`
+        : `${dropped} candidat(s) écarté(s) (OpenRouteService n'a pas pu générer de boucle viable pour cette graine).`);
+    }
 
     return res.status(200).json({
+      sport: sport.id,
+      method, // 'round_trip' ou 'waypoints' (au-delà du plafond ORS de 100 km, voir lib/routing.js)
+      windRelevant: sport.windRelevant,
+      osmAvailable: osmPoints !== null,
       candidates,
-      winnerIndex,
-      strategyNote: aiResult.strategyNote,
-      doubleCheckNote: aiResult.doubleCheckNote,
-      stravaAvailable: stravaPop.available,
-      warnings: routingErrors.length ? [`${routingErrors.length} candidat(s) écarté(s) (OpenRouteService n'a pas pu générer de boucle viable pour cette graine).`] : [],
+      warnings,
     });
   } catch (e) {
     console.error('[plan-route] error:', e?.code, e?.message || e);
-    // DIAGNOSTIC PRÉCIS (plutôt qu'un message générique unique) : sans ça, impossible de
-    // distinguer "clé ORS absente/invalide", "quota épuisé" et "aucune boucle viable pour ce
-    // point de départ" — trois causes très différentes qui demandent une action différente
-    // de l'athlète, et qu'on ne peut pas diagnostiquer à distance sans les logs Vercel.
+    // DIAGNOSTIC PRÉCIS : clé absente/invalide, quota, aucune boucle viable demandent chacun une
+    // action différente de l'athlète.
     let message;
     let status = 500;
     if (e?.code === 'NO_KEY') {
@@ -248,7 +139,9 @@ export default async function handler(req, res) {
       message = "OpenRouteService a refusé la clé API (401/403) — vérifie qu'ORS_API_KEY est bien copiée sans espace dans Vercel → Settings → Environment Variables, et que le déploiement a bien pris effet après l'ajout.";
       status = 503;
     } else if (e?.code === 'QUOTA') {
-      message = 'Quota OpenRouteService atteint (2000 requêtes/jour en offre gratuite) — réessaie plus tard ou demain.';
+      // Aucune nouvelle tentative automatique : réessayer ne ferait qu'aggraver le dépassement.
+      const wait = e.retryAfterSec ? ` Réessaie dans environ ${Math.ceil(e.retryAfterSec / 60)} min.` : '';
+      message = `Limite OpenRouteService atteinte (40 requêtes par minute, 2 000 par jour en offre gratuite).${wait} Si cela persiste, le quota du jour est épuisé : il repart demain.`;
       status = 429;
     } else if (/aucune boucle/i.test(e?.message || '')) {
       message = `${e.message} Essaie une distance différente ou un point de départ légèrement différent (zone rurale/isolée : OpenRouteService peut ne pas trouver de boucle viable).`;

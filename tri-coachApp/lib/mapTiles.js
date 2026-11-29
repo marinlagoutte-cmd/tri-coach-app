@@ -24,3 +24,37 @@ export const DARK_TILES = CARTO_KEY_CONFIGURED
 
 export const TILES_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+
+// ── Fonds de carte au choix pour le créateur de traces et la carte de chaleur (28/11/2026) ──────────
+// Tous fonctionnent partout dans le monde (le Danemark compris), sauf « Plan IGN » (France).
+// Politique d'usage : OSM et OpenTopoMap demandent un usage modéré (pas de moissonnage) ; le Plan IGN
+// de la Géoplateforme est libre et sans clé ; le SCAN 25 IGN est à accès restreint (non inclus).
+const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
+export const BASEMAPS = [
+  { id: 'osm', label: 'Plan', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM_ATTR, maxZoom: 19 },
+  {
+    id: 'topo', label: 'Relief', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', subdomains: 'abc', maxZoom: 17,
+    attribution: `${OSM_ATTR}, <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)`,
+  },
+  {
+    id: 'cyclo', label: 'Vélo', url: 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', subdomains: 'abc', maxZoom: 20,
+    attribution: `${OSM_ATTR}, <a href="https://www.cyclosm.org">CyclOSM</a>`,
+  },
+  {
+    id: 'ign', label: 'IGN (France)', maxZoom: 19, france: true,
+    url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+    attribution: '&copy; <a href="https://www.ign.fr">IGN</a> Géoplateforme',
+  },
+  { id: 'dark', label: 'Sombre', url: DARK_TILES, subdomains: 'abcd', attribution: TILES_ATTRIBUTION, maxZoom: 20 },
+];
+
+// Couches publiques à superposer (itinéraires balisés) : indicateur de fréquentation, pas une heatmap.
+export const OVERLAYS = [
+  { id: 'hiking', label: 'Sentiers balisés', url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', attribution: '&copy; <a href="https://waymarkedtrails.org">Waymarked Trails</a>', maxZoom: 18 },
+  { id: 'cycling', label: 'Itinéraires vélo', url: 'https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png', attribution: '&copy; <a href="https://waymarkedtrails.org">Waymarked Trails</a>', maxZoom: 18 },
+];
+
+export function basemapById(id) {
+  return BASEMAPS.find((b) => b.id === id) || BASEMAPS[0];
+}

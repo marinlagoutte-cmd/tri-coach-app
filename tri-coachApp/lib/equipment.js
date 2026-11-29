@@ -92,7 +92,6 @@ async function backfillComponents(admin, equipmentId, gear) {
     ? DEFAULT_BIKE_COMPONENTS.filter((t) => !(t.mechanicalOnly && isAeroad(gear.name)))
     : [DEFAULT_SHOE_COMPONENT];
   const specs = isAeroad(gear.name) ? AEROAD_SPEC_DETAILS : {};
-  const totalKm = (gear.distanceM || 0) / 1000;
 
   const missing = templates.filter((t) => !existingByKey.has(t.part_key));
   if (missing.length > 0) {
@@ -109,9 +108,10 @@ async function backfillComponents(admin, equipmentId, gear) {
       // EquipmentTracker.js : km affiché = totalKm - baseline = totalKm quand baseline=0).
       // Hypothèse : la pièce est sur le vélo depuis le début — l'athlète corrige ensuite au
       // cas par cas (champ km éditable) si une pièce a en fait été changée en cours de route.
-      // Chaussures : inchangé (baseline = totalKm, la pièce "Amorti" démarre à 0%) —
-      // l'athlète les ajoute généralement neuves.
-      baseline_km: gear.kind === 'bike' ? 0 : totalKm,
+      // Chaussures : même règle depuis le 28/11/2026 (avant : baseline = total, la paire
+      // « démarrait à 0 % » et l'app affichait un km différent de celui de Strava).
+      // Chaussures aussi : on part du total Strava (baseline 0), comme le bouton « Réinitialiser au kilométrage Strava ».
+      baseline_km: 0,
       details: specs[t.part_key] || '',
       cost_eur: t.cost_eur ?? 0,
     }));
@@ -193,7 +193,7 @@ async function backfillComponents(admin, equipmentId, gear) {
  * ce `gear_id`) — les deux ont le même symptôme mais des causes et corrections différentes.
  * Affiché tel quel dans SettingsModal.js après une synchro.
  */
-export async function syncEquipmentFromStrava(admin, userId, accessToken) {
+export async function syncEquipmentFromStrava(admin, userId, accessToken, { resetShoes = false } = {}) {
   try {
     const athlete = await fetchStravaAthlete(accessToken);
     const gearList = extractStravaGear(athlete);
@@ -210,14 +210,16 @@ export async function syncEquipmentFromStrava(admin, userId, accessToken) {
     // par gear_id, TOUTE PÉRIODE confondue (contrairement à usageRateByGear côté
     // EquipmentTracker.js qui se limite volontairement à 60 jours pour un RYTHME récent —
     // ici on veut le TOTAL, donc pas de fenêtre de date).
-    const gearIds = gearList.map((g) => g.stravaGearId).filter(Boolean);
+    // Le total Strava fait foi (il suit aussi les sorties re-rattachées à une autre paire, ce que
+    // la somme locale ne voit pas). La somme locale ne sert qu'en secours quand Strava renvoie 0.
+    const zeroGearIds = gearList.filter((g) => !g.distanceM).map((g) => g.stravaGearId).filter(Boolean);
     const localSumByGearId = {};
-    if (gearIds.length > 0) {
+    if (zeroGearIds.length > 0) {
       const { data: localRows, error: localSumError } = await admin
         .from('strava_activities')
         .select('gear_id, distance_m')
         .eq('user_id', userId)
-        .in('gear_id', gearIds);
+        .in('gear_id', zeroGearIds);
       if (localSumError) {
         console.error('[lib/equipment] syncEquipmentFromStrava: lecture activités locales (repli km) a échoué :', localSumError.message);
       } else {
@@ -230,11 +232,12 @@ export async function syncEquipmentFromStrava(admin, userId, accessToken) {
 
     let synced = 0;
     const details = [];
+    const shoeEquipmentIds = [];
     for (const rawGear of gearList) {
       const localSumM = localSumByGearId[rawGear.stravaGearId] || 0;
-      const correctedDistanceM = Math.max(rawGear.distanceM || 0, localSumM);
-      if (localSumM > (rawGear.distanceM || 0)) {
-        console.log(`[lib/equipment] ${rawGear.kind} "${rawGear.name}" : total Strava (${rawGear.distanceM || 0}m) < somme locale (${localSumM}m) — repli sur la somme locale.`);
+      const correctedDistanceM = rawGear.distanceM || localSumM;
+      if (!rawGear.distanceM && localSumM) {
+        console.log(`[lib/equipment] ${rawGear.kind} "${rawGear.name}" : Strava renvoie 0 — repli sur la somme locale (${localSumM}m).`);
       }
       const gear = { ...rawGear, distanceM: correctedDistanceM };
       details.push({
@@ -256,12 +259,13 @@ export async function syncEquipmentFromStrava(admin, userId, accessToken) {
       let equipmentId = existing?.id;
       if (existing) {
         // eslint-disable-next-line no-await-in-loop
-        await admin.from('equipment').update({
+        const { error: updateError } = await admin.from('equipment').update({
           name: gear.name,
           total_distance_m: gear.distanceM,
           retired: gear.retired,
           updated_at: new Date().toISOString(),
         }).eq('id', existing.id);
+        if (updateError) console.error(`[lib/equipment] mise à jour du km de "${gear.name}" a échoué :`, updateError.message);
       } else {
         // Nouveau matériel jamais vu.
         // eslint-disable-next-line no-await-in-loop
@@ -282,7 +286,17 @@ export async function syncEquipmentFromStrava(admin, userId, accessToken) {
       // échoué — ex. colonne pas encore migrée — sans que l'athlète ait à intervenir).
       // eslint-disable-next-line no-await-in-loop
       await backfillComponents(admin, equipmentId, gear);
+      if (gear.kind === 'shoe') shoeEquipmentIds.push(equipmentId);
       synced += 1;
+    }
+    // « Actualiser depuis Strava » (bouton) : l'usure de chaque paire repart du total Strava,
+    // comme « Réinitialiser au kilométrage Strava » le fait paire par paire. Jamais lancé par
+    // le webhook / l'import automatique, pour ne pas effacer une correction saisie à la main.
+    if (resetShoes && shoeEquipmentIds.length > 0) {
+      const { error: resetError } = await admin.from('equipment_components')
+        .update({ baseline_km: 0, updated_at: new Date().toISOString() })
+        .in('equipment_id', shoeEquipmentIds);
+      if (resetError) console.error('[lib/equipment] remise au km Strava des chaussures a échoué :', resetError.message);
     }
     return { synced, details };
   } catch (e) {

@@ -19,7 +19,7 @@ const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Méthode non autorisée' });
-  const { accessToken } = req.body || {};
+  const { accessToken, resetShoes } = req.body || {};
   if (!accessToken) return res.status(400).json({ error: 'accessToken requis' });
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return res.status(503).json({ error: 'Supabase non configuré.' });
@@ -59,7 +59,7 @@ export default async function handler(req, res) {
       }).eq('user_id', userId);
     }
 
-    const { synced, details, error } = await syncEquipmentFromStrava(admin, userId, stravaAccessToken);
+    const { synced, details, error } = await syncEquipmentFromStrava(admin, userId, stravaAccessToken, { resetShoes: resetShoes === true });
     if (error) return res.status(502).json({ error: "La synchronisation Strava a échoué. Réessaie dans un instant." });
     return res.status(200).json({ synced, details });
   } catch (e) {

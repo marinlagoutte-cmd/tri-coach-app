@@ -16,7 +16,7 @@ import ActivityDetail from '../components/ActivityDetail';
 import ProgressView from '../components/progress/ProgressView';
 import RaceCalendar from '../components/RaceCalendar';
 import SeasonGuide from '../components/SeasonGuide';
-import RoutePlanner from '../components/RoutePlanner';
+import RoutesHub from '../components/routes/RoutesHub';
 import PlanPreferencesFields from '../components/PlanPreferencesFields';
 import RaceGear from '../components/RaceGear';
 import TodayView from '../components/TodayView';
@@ -1474,7 +1474,7 @@ export default function Home() {
             )}
             {toolsSubTab === 'transitions' && <RaceGear seasonRaces={seasonPlan?.races} sportType={sportType} />}
             {toolsSubTab === 'weather' && <WeatherPanel />}
-            {toolsSubTab === 'route' && <RoutePlanner session={session} />}
+            {toolsSubTab === 'route' && <RoutesHub session={session} profile={profile} />}
             {toolsSubTab === 'paces' && <PaceCalculator profile={profile} />}
             {toolsSubTab === 'tirePressure' && <TirePressureCalculator />}
             {toolsSubTab === 'equipment' && <EquipmentTracker session={session} />}

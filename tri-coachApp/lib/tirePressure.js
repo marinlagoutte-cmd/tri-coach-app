@@ -157,6 +157,8 @@ function pressureForWheel(wheelLoadKg, widthMm, multiplier, options) {
  * @param {'neutral'|'frontLoaded'|'rearLoaded'} [inputs.loadDistribution]
  * @param {boolean} [inputs.hookless] - jante sans crochet → plafond ETRTO 5.0 bar
  * @param {number} [inputs.knownMaxBar] - limite max connue (pneu ou jante), en bar
+ * @param {number} [inputs.rearTireWidthMm] - largeur réelle du pneu ARRIÈRE s'il diffère de l'avant
+ * @param {number} [inputs.rearKnownMaxBar] - limite max du pneu arrière s'il diffère de l'avant
  */
 export function computeTirePressure(inputs) {
   const {
@@ -170,23 +172,27 @@ export function computeTirePressure(inputs) {
     loadDistribution = 'neutral',
     hookless = false,
     knownMaxBar = null,
+    rearTireWidthMm = null,
+    rearKnownMaxBar = null,
   } = inputs;
 
   const split = LOAD_DISTRIBUTION_SPLIT[loadDistribution] || LOAD_DISTRIBUTION_SPLIT.neutral;
   const commonMultiplier = (SURFACE_MULTIPLIER[surface] ?? 1) * (TIRE_TYPE_MULTIPLIER[tireType] ?? 1) * (WEATHER_MULTIPLIER[weather] ?? 1) * (CARCASS_MULTIPLIER[carcass] ?? 1);
   const clampOptions = { hookless, knownMaxBar };
+  const rearWidthMm = rearTireWidthMm || tireWidthMm;
+  const rearClampOptions = { hookless, knownMaxBar: rearKnownMaxBar ?? knownMaxBar };
 
   const rearLoad = systemWeightKg * split.rear;
   const frontLoad = systemWeightKg * split.front;
 
   const recommendedMultiplier = PRIORITY_MULTIPLIER[priority] ?? 1;
-  const rear = pressureForWheel(rearLoad, tireWidthMm, commonMultiplier * recommendedMultiplier, clampOptions);
+  const rear = pressureForWheel(rearLoad, rearWidthMm, commonMultiplier * recommendedMultiplier, rearClampOptions);
   const front = pressureForWheel(frontLoad, tireWidthMm, commonMultiplier * recommendedMultiplier, clampOptions);
 
   // Fourchette confort ↔ performance, calculée indépendamment de la priorité choisie,
   // pour montrer où se situe la valeur retenue.
-  const rearComfort = pressureForWheel(rearLoad, tireWidthMm, commonMultiplier * PRIORITY_MULTIPLIER.comfort, clampOptions);
-  const rearPerf = pressureForWheel(rearLoad, tireWidthMm, commonMultiplier * PRIORITY_MULTIPLIER.performance, clampOptions);
+  const rearComfort = pressureForWheel(rearLoad, rearWidthMm, commonMultiplier * PRIORITY_MULTIPLIER.comfort, rearClampOptions);
+  const rearPerf = pressureForWheel(rearLoad, rearWidthMm, commonMultiplier * PRIORITY_MULTIPLIER.performance, rearClampOptions);
   const frontComfort = pressureForWheel(frontLoad, tireWidthMm, commonMultiplier * PRIORITY_MULTIPLIER.comfort, clampOptions);
   const frontPerf = pressureForWheel(frontLoad, tireWidthMm, commonMultiplier * PRIORITY_MULTIPLIER.performance, clampOptions);
 

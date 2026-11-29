@@ -18,11 +18,11 @@ function NavItem({ id, label, active, onClick }) {
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`relative flex-1 min-w-0 min-h-[56px] px-1.5 flex flex-col items-center justify-center gap-1 transition-colors ${active ? 'text-ink-50' : 'text-ink-400'}`}
+      className={`relative flex-1 min-w-0 min-h-[56px] px-0 flex flex-col items-center justify-center gap-1 transition-colors ${active ? 'text-ink-50' : 'text-ink-400'}`}
     >
       <span aria-hidden="true" className={`skew-utr-bg absolute top-0 h-[3px] w-8 transition-opacity ${active ? 'opacity-100' : 'opacity-0'}`} style={{ '--skew-bg': '#307BBF' }} />
       <Icon size={19} strokeWidth={active ? 2.4 : 1.9} aria-hidden="true" />
-      <span className={`max-w-full truncate text-[9px] leading-none uppercase italic ${active ? 'font-extrabold' : 'font-bold'}`}>{label}</span>
+      <span className={`max-w-full whitespace-nowrap text-[9px] leading-none tracking-tighter uppercase italic ${active ? 'font-extrabold' : 'font-bold'}`}>{label}</span>
     </button>
   );
 }

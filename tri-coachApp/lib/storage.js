@@ -91,6 +91,9 @@ export const STORAGE_KEYS = {
   // Nutrition de course : plans de ravitos trail (tri_trail_fuel_plans[idCourse]) et sacs de transition
   // triathlon (clés « tri:… »), un objet par course (components/TrailFuelPlanner.js, TriFuelBags.js).
   trailFuelPlans: 'tri_trail_fuel_plans',
+  // Parcours tracés ou importés (outil Parcours > Tracer / Mes parcours, lib/routes/store.js) : tableau de
+  // { id, name, sport, createdAt, points, coordinates simplifiées, distanceKm, ascentM, descentM, basemap… }.
+  savedRoutes: 'tri_saved_routes',
 };
 
 export function loadFromStorage(key, fallback) {

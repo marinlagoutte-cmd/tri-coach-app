@@ -18,6 +18,33 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search, X, Footprints, Lightbulb } from 'lucide-react';
 
+// Texte courant justifié, avec césure française (le conteneur porte lang="fr") : lecture en colonne régulière.
+const JUSTIFY = { textAlign: 'justify', hyphens: 'auto', WebkitHyphens: 'auto' };
+
+// Une couleur par section (bleu d'action, forêt, terrain), reprise par le numéro, le trait de gauche,
+// les puces et les titres de la section : on repère où l'on est sans lire. Classes complètes pour Tailwind.
+const ACCENTS = [
+  { num: 'text-volt-500', bar: 'border-volt-500/60', dot: "before:bg-volt-500", head: 'bg-volt-500', callout: 'border-volt-500/40 bg-volt-500/10' },
+  { num: 'text-foret dark:text-foret-light', bar: 'border-foret-light/70', dot: "before:bg-foret-light", head: 'bg-foret-light', callout: 'border-foret-light/50 bg-foret-light/10' },
+  { num: 'text-terrain dark:text-terrain-light', bar: 'border-terrain-light/70', dot: "before:bg-terrain-light", head: 'bg-terrain-light', callout: 'border-terrain-light/50 bg-terrain-light/10' },
+];
+const WARN_TONE = 'border-terrain-light/60 bg-terrain-light/10';
+const TIP_TONE = 'border-foret-light/60 bg-foret-light/10';
+const isWarn = (t) => /^(⚠|attention|danger|interdit|ne (jamais|pas)|stop)/i.test(plain(t)) || /\b(à ne jamais|jamais de)\b/i.test(plain(t));
+const isTip = (t) => /^(💡|astuce|conseil|repère)/i.test(plain(t));
+
+/** Espace AVANT un bloc selon ce qui le précède : respiration large devant un titre, serrée dans un même propos. */
+function gapBefore(prev, cur) {
+  if (!prev) return 0;
+  if (cur.t === 'h') return 32;
+  if (cur.t === 'h3') return 22;
+  if (isHeading(prev)) return 10;
+  if (['table', 'card', 'bars', 'weeks', 'callout'].includes(cur.t) || ['table', 'card', 'bars', 'weeks', 'callout'].includes(prev.t)) return 18;
+  if (cur.t === 'list' || cur.t === 'links') return 10;
+  if (cur.t === 'note') return 12;
+  return 14;
+}
+
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const isHeading = (b) => b.t === 'h' || b.t === 'h3';
 
@@ -142,19 +169,19 @@ function SessionCard({ b, forceOpen }) {
         <ChevronDown size={16} className="text-ink-500 shrink-0 mt-0.5 transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
       <div className="px-3 pb-3 space-y-2.5">
-        {b.objective && <p className="text-[12.5px] text-ink-300 leading-snug"><span className="font-semibold text-ink-100">Objectif : </span>{b.objective}</p>}
+        {b.objective && <p style={JUSTIFY} className="text-[13px] text-ink-300 leading-[1.55]"><span className="font-semibold text-ink-100">Objectif : </span>{b.objective}</p>}
         <ul className="space-y-1.5">
           {(b.lines || []).map((l, i) => (
-            <li key={i} className="text-[12.5px] text-ink-100 leading-snug pl-3.5 relative before:content-[''] before:absolute before:left-0 before:top-[7px] before:w-[5px] before:h-[5px] before:rounded-full before:bg-ink-500">{l}</li>
+            <li key={i} style={JUSTIFY} className="text-[13px] text-ink-100 leading-[1.55] pl-3.5 relative before:content-[''] before:absolute before:left-0 before:top-[7px] before:w-[5px] before:h-[5px] before:rounded-full before:bg-ink-500">{l}</li>
           ))}
         </ul>
         {b.treadmill && (
-          <p className="text-[12.5px] text-ink-200 leading-snug">
+          <p style={JUSTIFY} className="text-[13px] text-ink-200 leading-[1.55]">
             <span className="font-semibold text-foret dark:text-foret-light inline-flex items-center gap-1 mr-1"><Footprints size={13} aria-hidden="true" />Tapis :</span>{b.treadmill}
           </p>
         )}
         {b.notes && (
-          <p className="text-[12.5px] text-ink-300 leading-snug flex gap-1.5"><Lightbulb size={13} className="shrink-0 mt-0.5 text-ink-400" aria-hidden="true" /><span>{b.notes}</span></p>
+          <p style={JUSTIFY} className="text-[13px] text-ink-300 leading-[1.55] flex gap-1.5"><Lightbulb size={13} className="shrink-0 mt-0.5 text-ink-400" aria-hidden="true" /><span>{b.notes}</span></p>
         )}
       </div>
     </details>
@@ -257,23 +284,29 @@ function WeekRows({ b, todayIso, q }) {
   );
 }
 
-function Block({ b, searching, q, todayIso }) {
+function Block({ b, searching, q, todayIso, accent }) {
   switch (b.t) {
     case 'h':
-      return <h4 className="font-display mt-3 pt-3 -mb-1 border-t border-dashed border-ink-700 text-[14px] leading-tight text-ink-50 first:mt-0 first:pt-0 first:border-t-0">{b.text}</h4>;
+      return (
+        <h4 className="font-display flex items-center gap-2 pt-4 border-t border-ink-800 text-[15px] leading-tight text-ink-50 first:pt-0 first:border-t-0">
+          <span aria-hidden="true" className={`w-1.5 h-4 rounded-sm shrink-0 ${accent.head}`} />{b.text}
+        </h4>
+      );
     case 'h3':
-      return <h5 className="font-display mt-1 -mb-1 text-[13px] leading-tight text-ink-50 first:mt-0">{b.text}</h5>;
+      return <h5 className={`font-display text-[13px] uppercase tracking-wide leading-tight ${accent.num}`}>{b.text}</h5>;
     case 'note':
-      return <p className="text-[12px] text-ink-400 leading-[1.5]"><Rich text={b.text} /></p>;
-    case 'callout':
-      return <p className="text-[13px] text-ink-100 leading-[1.55] border border-volt-500/30 bg-volt-500/5 rounded-md px-3 py-2.5"><Rich text={b.text} /></p>;
+      return <p style={JUSTIFY} className="text-[12.5px] text-ink-400 leading-[1.6] italic"><Rich text={b.text} /></p>;
+    case 'callout': {
+      const tone = isWarn(b.text) ? WARN_TONE : isTip(b.text) ? TIP_TONE : accent.callout;
+      return <p style={JUSTIFY} className={`text-[14px] text-ink-100 leading-[1.65] border-l-4 border-y border-r rounded-md px-3.5 py-3 ${tone}`}><Rich text={b.text} /></p>;
+    }
     case 'list':
       return (
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {(b.items || []).map((it, i) => {
             const check = /^☐/.test(it);
             return (
-              <li key={i} className={`text-[13px] text-ink-200 leading-[1.5] ${check ? '' : "pl-4 relative before:content-[''] before:absolute before:left-0 before:top-[8px] before:w-[5px] before:h-[5px] before:rounded-full before:bg-volt-500"}`}><Rich text={it} /></li>
+              <li key={i} style={JUSTIFY} className={`text-[14px] text-ink-200 leading-[1.6] ${check ? '' : `pl-5 relative before:content-[''] before:absolute before:left-0 before:top-[9px] before:w-[7px] before:h-[7px] before:rounded-sm ${accent.dot}`}`}><Rich text={it} /></li>
             );
           })}
         </ul>
@@ -300,7 +333,7 @@ function Block({ b, searching, q, todayIso }) {
     case 'weeks':
       return <WeekRows b={b} todayIso={todayIso} q={searching ? q : ''} />;
     default:
-      return <p className="text-[13px] text-ink-200 leading-[1.55]"><Rich text={b.text} /></p>;
+      return <p style={JUSTIFY} className="text-[14px] text-ink-200 leading-[1.65]"><Rich text={b.text} /></p>;
   }
 }
 
@@ -345,13 +378,13 @@ export default function SeasonGuide({ guide, focusSectionId = null, todayIso = n
   });
 
   return (
-    <section ref={rootRef} id="season-guide" className="space-y-3 scroll-mt-4" aria-label="Guide de la saison">
+    <section ref={rootRef} id="season-guide" lang="fr" className="space-y-4 scroll-mt-4" aria-label="Guide de la saison">
       <header>
         <div className="flex items-baseline gap-x-2 flex-wrap">
           <h2 className="text-xl leading-tight text-ink-50">{guide.title}</h2>
           {guide.version && <span className="text-[11px] text-ink-400 tabular-nums">{guide.version}</span>}
         </div>
-        {guide.intro && <p className="text-[12px] text-ink-300 leading-snug mt-1">{guide.intro}</p>}
+        {guide.intro && <p style={JUSTIFY} className="text-[13px] text-ink-300 leading-[1.6] mt-2">{guide.intro}</p>}
       </header>
 
       <label className="flex items-center gap-2 rounded-xl border border-ink-800 bg-ink-900 px-3 min-h-[44px] focus-within:border-volt-500/60">
@@ -377,7 +410,8 @@ export default function SeasonGuide({ guide, focusSectionId = null, todayIso = n
       )}
 
       <div className="divide-y divide-dashed divide-ink-700 border-y border-dashed border-ink-700">
-        {filtered.map((s) => {
+        {filtered.map((s, idx) => {
+          const accent = ACCENTS[idx % ACCENTS.length];
           const isOpen = searching || open.has(s.id);
           const lead = s.blocks[0]?.t === 'p' ? plain(s.blocks[0].text) : '';
           return (
@@ -390,8 +424,9 @@ export default function SeasonGuide({ guide, focusSectionId = null, todayIso = n
                   aria-controls={`${uid}-${s.id}`}
                   className="w-full flex items-start gap-2 py-3 text-left min-h-tap"
                 >
+                  <span className={`font-technor tabular-nums text-[13px] font-bold leading-tight pt-0.5 w-6 shrink-0 ${accent.num}`}>{String(idx + 1).padStart(2, '0')}</span>
                   <span className="flex-1 min-w-0">
-                    <span className="block font-display text-[14px] leading-tight text-ink-50">{s.title}</span>
+                    <span className="block font-display text-[15px] leading-tight text-ink-50">{s.title}</span>
                     {!isOpen && lead && <span className="block mt-1 text-[12px] leading-snug text-ink-400 line-clamp-1 normal-case not-italic font-normal">{lead}</span>}
                   </span>
                   {searching && <span className="text-[11px] text-volt-500 tabular-nums mt-0.5">{s.hits}</span>}
@@ -399,8 +434,12 @@ export default function SeasonGuide({ guide, focusSectionId = null, todayIso = n
                 </button>
               </div>
               {isOpen && (
-                <div id={`${uid}-${s.id}`} className="pt-1 pb-5 space-y-3">
-                  {s.blocks.map((b, i) => <Block key={i} b={b} searching={searching} q={q} todayIso={todayIso} />)}
+                <div id={`${uid}-${s.id}`} className={`ml-3 pl-4 pt-1 pb-6 border-l-2 ${accent.bar}`}>
+                  {s.blocks.map((b, i) => (
+                    <div key={i} style={{ marginTop: gapBefore(s.blocks[i - 1], b) }}>
+                      <Block b={b} searching={searching} q={q} todayIso={todayIso} accent={accent} />
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

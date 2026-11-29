@@ -34,10 +34,13 @@
 // ci-dessous dans un dictionnaire { [equipment.name]: {...} } et adapter getPhotoSet()
 // pour matcher sur le nom exact du matériel (actuellement un seul jeu de photos,
 // appliqué à tout matériel de kind === 'bike').
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { isTrackedPart, partWear, partGuide, formatMonths, missingBikeParts, legacyUpdatesFor } from '../lib/bikeParts';
 import { insertWithFallback, updateWithFallback, EQUIPMENT_OPTIONAL_COLUMNS } from '../lib/supabaseFallback';
+import { SHOE_CATEGORIES, SHOE_CATEGORY_KEY, isShoeCategory, shoeCategoryOf, guessShoeCategory, lifespanAfterMove, BIKE_GROUP_KEY, BIKE_GROUPS, bikeGroupOf } from '../lib/shoeCategories';
+
+const COLLAPSE_KEY = 'tri_shoe_sections_collapsed';
 
 const C = {
   // Écran « blanc » d'origine rendu sensible au thème : tout vient des variables de globals.css
@@ -118,9 +121,29 @@ const PHOTOS = {
   },
 };
 
-// Un seul jeu de photos pour l'instant, appliqué à tout matériel de type "bike".
+// Photos de vue d'ensemble des autres vélos (téléchargées des pages fabricant / presse le 29/11/2026, sur
+// demande de l'athlète ; crédit affiché sous la photo). Pas de photos de zone : le schéma vectoriel de la zone sert.
+const PHOTOS_FACET = {
+  overview: { src: '/equipment/btwin-facet-7/overview-1.jpg', ratio: 1000 / 666 },
+  pillPos: GROUP_PILL_POS_PHOTO,
+  zones: {},
+  credit: 'Cycling Weekly',
+};
+const PHOTOS_SPEEDMAX = {
+  overview: { src: '/equipment/canyon-speedmax/overview-1.jpg', ratio: 1145 / 644 },
+  pillPos: { ...GROUP_PILL_POS_PHOTO, cockpit: { x: 70, y: 10 } },
+  zones: {},
+  credit: 'Canyon',
+};
+
+// Un jeu de photos par vélo, trouvé d'après son nom Strava ; sans photo : schéma vectoriel de secours.
 function getPhotoSet(equipment) {
-  return equipment?.kind === 'bike' ? PHOTOS : null;
+  if (equipment?.kind !== 'bike') return null;
+  const name = equipment.name || '';
+  if (/aeroad/i.test(name)) return PHOTOS;
+  if (/facet/i.test(name)) return PHOTOS_FACET;
+  if (/speedmax/i.test(name)) return PHOTOS_SPEEDMAX;
+  return null;
 }
 
 const wearRatio = (km, lifespanKm) => (lifespanKm > 0 ? Math.min(km / lifespanKm, 1) : 0);
@@ -533,13 +556,13 @@ export default function EquipmentTracker({ session }) {
   const [equipmentList, setEquipmentList] = useState([]); // [{ ...equipment, components: [...] }]
   const [view, setView] = useState({ level: 'list' }); // list | overview(equipmentId) | zone | shoe
   const [syncing, setSyncing] = useState(false);
-  // Diagnostic brut de la dernière synchro Strava (voir lib/equipment.js:syncEquipmentFromStrava)
-  // — distance renvoyée par Strava vs somme locale vs valeur retenue, PAR matériel. Affiché
-  // tel quel sous le bouton "Actualiser" (demande explicite de l'athlète suite à un km de
-  // chaussures resté bloqué à 0 malgré plusieurs correctifs) : sans ça, impossible de savoir
-  // depuis l'extérieur si le blocage vient de Strava (scope/`distance` non renvoyé) ou du
-  // repli local (aucune activité locale avec ce gear_id) — même symptôme, causes différentes.
-  const [syncDetails, setSyncDetails] = useState(null);
+  // Sections repliées (mémorisé sur l'appareil) ; « Plus utilisées » (chaussures et vélos) le sont d'office.
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(COLLAPSE_KEY)) || { inactif: true, bike_inactif: true }; } catch { return { inactif: true, bike_inactif: true }; }
+  });
+  // Glisser-déposer d'une paire ou d'un vélo vers une autre section : { id, kind, name, from, x, y, over }.
+  const [drag, setDrag] = useState(null);
+  const dragRef = useRef(null);
   const [addingPart, setAddingPart] = useState(false);
   const [newPartName, setNewPartName] = useState('');
   const [newPartLifespan, setNewPartLifespan] = useState(5000);
@@ -612,7 +635,19 @@ export default function EquipmentTracker({ session }) {
         return acc;
       }, {});
     }
-    setEquipmentList((equipRows || []).map((e) => ({ ...e, components: componentsByEquipment[e.id] || [] })));
+    // Paires jamais classées : première proposition d'après le nom (modifiable en glissant la paire).
+    const nowIso = new Date().toISOString();
+    const rows = await Promise.all((equipRows || []).map(async (e) => {
+      const components = componentsByEquipment[e.id] || [];
+      if (e.kind !== 'shoe' || shoeCategoryOf(e)) return { ...e, components };
+      const cat = guessShoeCategory(e.name, e.retired);
+      const zone_notes = { ...(e.zone_notes || {}), [SHOE_CATEGORY_KEY]: cat };
+      const life = components[0] ? lifespanAfterMove(components[0].lifespan_km, cat) : null;
+      await supabase.from('equipment').update({ zone_notes, updated_at: nowIso }).eq('id', e.id);
+      if (life) await supabase.from('equipment_components').update({ lifespan_km: life, updated_at: nowIso }).eq('id', components[0].id);
+      return { ...e, zone_notes, components: life ? components.map((c, i) => (i === 0 ? { ...c, lifespan_km: life } : c)) : components };
+    }));
+    setEquipmentList(rows);
 
     // Rythme d'usage récent par matériel (voir commentaire du state plus haut) — 60
     // derniers jours, requête best-effort (une erreur ici ne doit jamais empêcher
@@ -678,11 +713,10 @@ export default function EquipmentTracker({ session }) {
       const res = await fetch('/api/strava/equipment-sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessToken: session.access_token }),
+        body: JSON.stringify({ accessToken: session.access_token, resetShoes: true }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError(data?.error || "La synchronisation a échoué."); }
-      setSyncDetails(Array.isArray(data?.details) ? data.details : null);
       await load();
     } catch {
       setError("La synchronisation a échoué. Vérifie ta connexion.");
@@ -690,6 +724,68 @@ export default function EquipmentTracker({ session }) {
       setSyncing(false);
     }
   }
+
+  function toggleSection(id) {
+    setCollapsed((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(next)); } catch { /* stockage indisponible : sans importance */ }
+      return next;
+    });
+  }
+
+  // Change la catégorie d'une paire ; la durée de vie suit la catégorie tant qu'elle n'a pas été réglée à la main.
+  async function moveShoe(shoe, catId) {
+    if (!isShoeCategory(catId) || shoeCategoryOf(shoe) === catId) return;
+    const comp = shoe.components[0];
+    const life = comp ? lifespanAfterMove(comp.lifespan_km, catId) : null;
+    const zone_notes = { ...(shoe.zone_notes || {}), [SHOE_CATEGORY_KEY]: catId };
+    setEquipmentList((list) => list.map((e) => (e.id !== shoe.id ? e : {
+      ...e, zone_notes, components: life ? e.components.map((c, i) => (i === 0 ? { ...c, lifespan_km: life } : c)) : e.components,
+    })));
+    const now = new Date().toISOString();
+    const { error: moveError } = await supabase.from('equipment').update({ zone_notes, updated_at: now }).eq('id', shoe.id);
+    if (!moveError && life) await supabase.from('equipment_components').update({ lifespan_km: life, updated_at: now }).eq('id', comp.id);
+    if (moveError) { setError("Impossible d'enregistrer le changement de catégorie."); await load(); }
+  }
+
+  async function moveBike(bike, groupId) {
+    if (!BIKE_GROUPS.some((g) => g.id === groupId) || bikeGroupOf(bike) === groupId) return;
+    const zone_notes = { ...(bike.zone_notes || {}), [BIKE_GROUP_KEY]: groupId };
+    setEquipmentList((list) => list.map((e) => (e.id === bike.id ? { ...e, zone_notes } : e)));
+    const { error: moveError } = await supabase.from('equipment').update({ zone_notes, updated_at: new Date().toISOString() }).eq('id', bike.id);
+    if (moveError) { setError("Impossible d'enregistrer le changement de section."); await load(); }
+  }
+
+  // Glisser-déposer (souris et doigt, mêmes événements « pointer ») : la poignée suit le doigt, la
+  // section sous le pointeur (data-drop) s'éclaire, et on dépose en relâchant.
+  const categoryAt = (x, y) => document.elementFromPoint(x, y)?.closest?.('[data-drop]')?.getAttribute('data-drop') || null;
+  function gripDown(e, item, kind) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const d = { id: item.id, kind, name: item.name, from: kind === 'bike' ? bikeGroupOf(item) : shoeCategoryOf(item), x: e.clientX, y: e.clientY, over: null };
+    dragRef.current = d;
+    setDrag(d);
+  }
+  function gripMove(e) {
+    if (!dragRef.current) return;
+    const d = { ...dragRef.current, x: e.clientX, y: e.clientY, over: categoryAt(e.clientX, e.clientY) };
+    dragRef.current = d;
+    setDrag(d);
+    if (e.clientY < 80) window.scrollBy(0, -14);
+    else if (e.clientY > window.innerHeight - 80) window.scrollBy(0, 14);
+  }
+  function gripUp(e) {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    if (!d) return;
+    const target = categoryAt(e.clientX, e.clientY);
+    const item = equipmentList.find((x) => x.id === d.id);
+    const [kind, id] = (target || '').split(':');
+    if (!item || kind !== d.kind) return; // une paire ne se range pas parmi les vélos
+    if (kind === 'bike') moveBike(item, id); else moveShoe(item, id);
+  }
+  function gripCancel() { dragRef.current = null; setDrag(null); }
 
   // Kilomètres parcourus avec ce vélo depuis une date (activités Strava du même gear_id).
   async function kmSinceDate(equipment, dateIso) {
@@ -742,8 +838,7 @@ export default function EquipmentTracker({ session }) {
    * NOUVELLEMENT synchronisé (voir lib/equipment.js:backfillComponents), mais applicable ici
    * rétroactivement à un matériel déjà suivi dont les pièces sont restées bloquées sur un
    * ancien total (ex. baseline figée à un moment où le kilométrage Strava remonté était
-   * encore incorrect/à 0 — voir syncDetails plus haut pour vérifier que le total Strava
-   * lui-même est bien à jour AVANT de réinitialiser, sinon ça ne fait que remettre à 0 aussi).
+   * encore incorrect/à 0).
    * Direction inverse de "Marquer comme changé", qui remet une pièce précise à 0%.
    * Confirmation demandée avant d'écraser les corrections déjà saisies manuellement.
    *
@@ -834,17 +929,6 @@ export default function EquipmentTracker({ session }) {
           {syncing ? 'Synchronisation…' : 'Actualiser depuis Strava'}
         </button>
 
-        {syncDetails && (
-          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: '8px 10px', fontSize: 11, color: C.textSecondary, fontFamily: 'monospace' }}>
-            {syncDetails.length === 0 ? (
-              <div>Strava n'a renvoyé aucun matériel (bikes/shoes vides côté /athlete).</div>
-            ) : syncDetails.map((d, i) => (
-              <div key={i} style={{ marginBottom: i < syncDetails.length - 1 ? 4 : 0 }}>
-                {d.name} ({d.kind}) — Strava&nbsp;: {Math.round(d.stravaDistanceM / 1000)} km · local&nbsp;: {Math.round(d.localSumM / 1000)} km · retenu&nbsp;: {Math.round(d.appliedDistanceM / 1000)} km
-              </div>
-            ))}
-          </div>
-        )}
         {error && <div style={{ ...JUSTIFY, fontSize: 12.5, color: C.bad, lineHeight: 1.45 }}>{error}</div>}
 
         {equipmentList.length === 0 && (
@@ -856,14 +940,46 @@ export default function EquipmentTracker({ session }) {
         {bikes.length > 0 && (
           <div>
             <div style={{ fontSize: 13, fontWeight: 500, color: C.textSecondary, marginBottom: 8 }}>Vélos</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {bikes.map((b) => (
-                <button key={b.id} onClick={() => setView({ level: 'overview', equipmentId: b.id })}
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: '12px 14px', cursor: 'pointer', textAlign: 'left' }}>
-                  <span style={{ fontSize: 14, fontWeight: 500, color: C.textPrimary }}>{b.name}</span>
-                  <span style={{ fontSize: 12, color: C.textMuted }}>{Math.round((b.total_distance_m || 0) / 1000).toLocaleString('fr-FR')} km</span>
-                </button>
-              ))}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {BIKE_GROUPS.map((grp) => {
+                const inGroup = bikes.filter((b) => bikeGroupOf(b) === grp.id);
+                const key = grp.id === 'inactif' ? 'bike_inactif' : 'bike_actif';
+                const isOpen = !collapsed[key];
+                const isTarget = drag?.kind === 'bike' && drag.over === `bike:${grp.id}` && drag.from !== grp.id;
+                return (
+                  <div key={grp.id} data-drop={`bike:${grp.id}`}
+                    style={{ border: `1px ${isTarget ? 'dashed' : 'solid'} ${isTarget ? C.volt : C.border}`, borderRadius: 14, background: isTarget ? C.voltLight : 'transparent', overflow: 'hidden' }}>
+                    <button type="button" onClick={() => toggleSection(key)} aria-expanded={isOpen}
+                      style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '10px 14px', textAlign: 'left' }}>
+                      <span style={{ fontSize: 13.5, fontWeight: 600, color: C.textPrimary }}>{isOpen ? '▾' : '▸'}&nbsp; {grp.label}</span>
+                      <span style={{ fontSize: 12, color: C.textMuted }}>{inGroup.length} vélo{inGroup.length > 1 ? 's' : ''}</span>
+                    </button>
+                    {isOpen && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '0 10px 10px' }}>
+                        {inGroup.length === 0 && (
+                          <div style={{ fontSize: 12, color: C.textMuted, padding: '4px 4px 2px' }}>
+                            {drag ? 'Relâche ici pour classer le vélo.' : 'Aucun vélo — glisse-en un ici avec la poignée ⋮⋮.'}
+                          </div>
+                        )}
+                        {inGroup.map((b) => (
+                          <div key={b.id} style={{ display: 'flex', alignItems: 'stretch', background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, opacity: drag?.id === b.id ? 0.4 : 1 }}>
+                            <div role="button" tabIndex={-1} aria-label={`Déplacer ${b.name} vers une autre section`} title="Glisser vers une autre section"
+                              onPointerDown={(e) => gripDown(e, b, 'bike')} onPointerMove={gripMove} onPointerUp={gripUp} onPointerCancel={gripCancel}
+                              style={{ touchAction: 'none', cursor: 'grab', userSelect: 'none', display: 'flex', alignItems: 'center', padding: '0 10px', color: C.textMuted, fontSize: 16 }}>
+                              ⋮⋮
+                            </div>
+                            <button onClick={() => setView({ level: 'overview', equipmentId: b.id })}
+                              style={{ display: 'flex', flex: 1, minWidth: 0, justifyContent: 'space-between', alignItems: 'center', gap: 8, background: 'none', border: 'none', padding: '12px 14px 12px 0', cursor: 'pointer', textAlign: 'left' }}>
+                              <span style={{ fontSize: 14, fontWeight: 500, color: C.textPrimary }}>{b.name}</span>
+                              <span style={{ fontSize: 12, color: C.textMuted, whiteSpace: 'nowrap' }}>{Math.round((b.total_distance_m || 0) / 1000).toLocaleString('fr-FR')} km</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -871,26 +987,65 @@ export default function EquipmentTracker({ session }) {
         {shoes.length > 0 && (
           <div>
             <div style={{ fontSize: 13, fontWeight: 500, color: C.textSecondary, marginBottom: 8 }}>Chaussures</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {shoes.map((s) => {
-                const comp = s.components[0];
-                const km = comp ? currentKm(s, comp) : 0;
-                const ratio = comp ? wearRatio(km, comp.lifespan_km) : 0;
-                const tone = wearTone(ratio);
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {SHOE_CATEGORIES.map((cat) => {
+                const inCat = shoes.filter((s) => (shoeCategoryOf(s) || guessShoeCategory(s.name, s.retired)) === cat.id);
+                const isOpen = !collapsed[cat.id];
+                const isTarget = drag?.kind === 'shoe' && drag.over === `shoe:${cat.id}` && drag.from !== cat.id;
                 return (
-                  <button key={s.id} onClick={() => setView({ level: 'shoe', equipmentId: s.id })}
-                    style={{ display: 'block', width: '100%', textAlign: 'left', background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: '10px 14px', cursor: 'pointer' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <span style={{ fontSize: 13, fontWeight: 500, color: C.textPrimary }}>{s.name}</span>
-                      <span style={{ fontSize: 12, color: comp ? tone.fg : C.textMuted }}>
-                        {comp ? `${Math.round(km).toLocaleString('fr-FR')} / ${comp.lifespan_km.toLocaleString('fr-FR')} km` : `${Math.round((s.total_distance_m || 0) / 1000).toLocaleString('fr-FR')} km`}
+                  <div key={cat.id} data-drop={`shoe:${cat.id}`}
+                    style={{ border: `1px ${isTarget ? 'dashed' : 'solid'} ${isTarget ? C.volt : C.border}`, borderRadius: 14, background: isTarget ? C.voltLight : 'transparent', overflow: 'hidden' }}>
+                    <button type="button" onClick={() => toggleSection(cat.id)} aria-expanded={isOpen}
+                      style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '10px 14px', textAlign: 'left' }}>
+                      <span style={{ fontSize: 13.5, fontWeight: 600, color: C.textPrimary }}>{isOpen ? '▾' : '▸'}&nbsp; {cat.label}</span>
+                      <span style={{ fontSize: 12, color: C.textMuted }}>
+                        {inCat.length} paire{inCat.length > 1 ? 's' : ''}{cat.lifespan ? ` · ${cat.lifespan} km` : ''}
                       </span>
-                    </div>
-                    {comp && <ProgressBar ratio={ratio} tone={tone} />}
-                  </button>
+                    </button>
+                    {isOpen && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '0 10px 10px' }}>
+                        {inCat.length === 0 && (
+                          <div style={{ fontSize: 12, color: C.textMuted, padding: '4px 4px 2px' }}>
+                            {drag ? 'Relâche ici pour classer la paire.' : 'Aucune paire — glisse-en une ici avec la poignée ⋮⋮.'}
+                          </div>
+                        )}
+                        {inCat.map((s) => {
+                          const comp = s.components[0];
+                          const km = comp ? currentKm(s, comp) : 0;
+                          const ratio = comp ? wearRatio(km, comp.lifespan_km) : 0;
+                          const tone = wearTone(ratio);
+                          return (
+                            <div key={s.id} style={{ display: 'flex', alignItems: 'stretch', background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, opacity: drag?.id === s.id ? 0.4 : 1 }}>
+                              <div role="button" tabIndex={-1} aria-label={`Déplacer ${s.name} vers une autre catégorie`} title="Glisser vers une autre catégorie"
+                                onPointerDown={(e) => gripDown(e, s, 'shoe')} onPointerMove={gripMove} onPointerUp={gripUp} onPointerCancel={gripCancel}
+                                style={{ touchAction: 'none', cursor: 'grab', userSelect: 'none', display: 'flex', alignItems: 'center', padding: '0 10px', color: C.textMuted, fontSize: 16 }}>
+                                ⋮⋮
+                              </div>
+                              <button onClick={() => setView({ level: 'shoe', equipmentId: s.id })}
+                                style={{ display: 'block', flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: '10px 14px 10px 0', cursor: 'pointer' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                                  <span style={{ fontSize: 13, fontWeight: 500, color: C.textPrimary }}>{s.name}</span>
+                                  <span style={{ fontSize: 12, whiteSpace: 'nowrap', color: comp ? tone.fg : C.textMuted }}>
+                                    {comp ? `${Math.round(km).toLocaleString('fr-FR')} / ${comp.lifespan_km.toLocaleString('fr-FR')} km` : `${Math.round((s.total_distance_m || 0) / 1000).toLocaleString('fr-FR')} km`}
+                                  </span>
+                                </div>
+                                {comp && <ProgressBar ratio={ratio} tone={tone} />}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {drag && (
+          <div style={{ position: 'fixed', left: drag.x + 12, top: drag.y - 16, zIndex: 1000, pointerEvents: 'none', background: C.volt, color: '#FFFFFF', fontSize: 12, fontWeight: 600, padding: '5px 10px', borderRadius: 8, boxShadow: '0 4px 14px rgba(0,0,0,0.35)' }}>
+            {drag.name}
           </div>
         )}
       </div>
@@ -927,6 +1082,7 @@ export default function EquipmentTracker({ session }) {
             );
           })}
         </MediaFrame>
+        {photoSet?.credit && <div style={{ fontSize: 10.5, color: C.textMuted, marginTop: -6 }}>Photo : {photoSet.credit}</div>}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {ZONE_ORDER.map((zoneKey) => {
@@ -960,6 +1116,21 @@ export default function EquipmentTracker({ session }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button onClick={() => setView({ level: 'list' })} style={{ border: 'none', background: 'none', color: C.textSecondary, fontSize: 13, cursor: 'pointer', padding: '4px 6px' }}>← Matériel</button>
           <NameField value={activeEquipment.name} onSave={(v) => renameEquipment(activeEquipment, v)} />
+        </div>
+
+        <div>
+          <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 6 }}>Catégorie</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {SHOE_CATEGORIES.map((cat) => {
+              const on = (shoeCategoryOf(activeEquipment) || guessShoeCategory(activeEquipment.name, activeEquipment.retired)) === cat.id;
+              return (
+                <button key={cat.id} type="button" aria-pressed={on} onClick={() => moveShoe(activeEquipment, cat.id)}
+                  style={{ fontSize: 12, fontWeight: 500, borderRadius: 999, padding: '5px 11px', cursor: 'pointer', border: `1px solid ${on ? C.volt : C.border}`, background: on ? C.volt : 'none', color: on ? '#FFFFFF' : C.textSecondary }}>
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {comp && (
@@ -1005,6 +1176,10 @@ export default function EquipmentTracker({ session }) {
             {open && (
               <div style={{ borderTop: `1px solid ${C.border}`, padding: '10px 14px', background: C.page, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <DetailsField value={comp.details} onSave={(v) => saveDetails(comp, v)} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.textSecondary }}>
+                  Durée de vie : <strong>{comp.lifespan_km.toLocaleString('fr-FR')} km</strong>
+                  <LifespanField value={comp.lifespan_km} onSave={(v) => saveLifespan(comp, v)} />
+                </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.textSecondary }}>
                   Coût de remplacement estimé : <strong>{comp.cost_eur || 0}€</strong>
                   <KmField value={comp.cost_eur || 0} onSave={(v) => saveCost(comp, v)} />

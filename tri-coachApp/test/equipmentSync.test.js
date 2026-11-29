@@ -21,7 +21,7 @@ function fakeAdmin() {
     const chain = {
       select: () => chain,
       eq: (k, v) => { ctx.filters[k] = v; if (ctx.op === 'update') log.updates.push({ table, id: v, values: ctx.values }); return chain; },
-      in: () => chain,
+      in: (k, v) => { if (ctx.op === 'update') log.updates.push({ table, id: v, values: ctx.values }); return chain; },
       maybeSingle: async () => ({ data: table === 'equipment' ? { id: 'e1' } : null }),
       single: async () => ({ data: { id: 'e1' } }),
       update: (values) => { ctx.op = 'update'; ctx.values = values; return chain; },
@@ -32,6 +32,19 @@ function fakeAdmin() {
   };
   return { admin: { from }, log };
 }
+
+describe('synchro Strava : chaussures', () => {
+  it('le total Strava fait foi, et le bouton remet l\'usure des paires au total Strava', async () => {
+    const { extractStravaGear } = await import('../lib/strava');
+    extractStravaGear.mockReturnValueOnce([{ kind: 'shoe', name: 'Adidas Evo SL 4', stravaGearId: 'g9', distanceM: 552_107, retired: false }]);
+    const { admin, log } = fakeAdmin();
+    await syncEquipmentFromStrava(admin, 'u1', 'token', { resetShoes: true });
+    const eq = log.updates.find((u) => u.table === 'equipment');
+    expect(eq.values.total_distance_m).toBe(552_107);
+    const reset = log.updates.find((u) => u.table === 'equipment_components' && u.values.baseline_km === 0);
+    expect(reset).toBeTruthy();
+  });
+});
 
 describe('synchro Strava : pièces de l\'Aeroad', () => {
   it('ajoute les nouvelles pièces, met à jour les anciennes valeurs par défaut, garde les réglages de l\'athlète', async () => {
