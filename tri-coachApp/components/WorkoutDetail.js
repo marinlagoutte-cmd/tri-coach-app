@@ -278,7 +278,7 @@ export default function WorkoutDetail({ workout, onClose, existingFeedback, pend
     // items-end (+ sm:items-center) : feuille qui monte du bas sur mobile, boîte de
     // dialogue centrée classique dès qu'on a la place (tablette/desktop).
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-end sm:items-center justify-center animate-sheetBackdrop"
+      className="fixed inset-0 bg-black/80 z-50 flex items-end sm:items-center justify-center animate-sheetBackdrop"
       onClick={onClose}
     >
       <div

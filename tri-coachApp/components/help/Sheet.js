@@ -14,7 +14,7 @@ export default function Sheet({ title, onClose, children, labelId = 'help-sheet-
   // Rendu dans <body> (portail) : une bulle « ? » placée dans un titre en MAJUSCULES /
   // police mono héritait sinon de ce style (définition illisible, constaté en test).
   const sheet = (
-    <div className={`fixed inset-0 bg-black/80 backdrop-blur-md ${z} flex items-end sm:items-center justify-center animate-sheetBackdrop`} onClick={onClose}>
+    <div className={`fixed inset-0 bg-black/80 ${z} flex items-end sm:items-center justify-center animate-sheetBackdrop`} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"

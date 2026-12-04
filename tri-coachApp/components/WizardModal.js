@@ -230,7 +230,7 @@ export default function WizardModal({ isOpen, onClose, onComplete, submitting = 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm animate-sheetBackdrop">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 animate-sheetBackdrop">
       <div className="bg-ink-900 border border-ink-800 rounded-t-3xl sm:rounded-2xl w-full sm:max-w-lg p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl space-y-6 text-ink-100 max-h-[92dvh] overflow-y-auto animate-slideUp sm:animate-none">
 
         <div className="sm:hidden -mt-2.5 -mb-2 flex justify-center">

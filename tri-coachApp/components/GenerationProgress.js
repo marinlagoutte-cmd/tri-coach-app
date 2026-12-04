@@ -57,7 +57,7 @@ export default function GenerationProgress({ kind = 'plan', title }) {
   const LegIcon = leg.Icon;
 
   return (
-    <div className="fixed inset-0 z-[90] bg-ink-950/95 backdrop-blur-sm flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-labelledby="gen-title">
+    <div className="fixed inset-0 z-[90] bg-ink-950/95 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-labelledby="gen-title">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-1">
           <h2 id="gen-title" className="text-[17px] font-bold text-ink-50">{title || (kind === 'week' ? 'Ton coach prépare la semaine' : 'Ton coach prépare ton plan')}</h2>

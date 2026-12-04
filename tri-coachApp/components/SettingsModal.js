@@ -174,7 +174,7 @@ export default function SettingsModal({ isOpen, onClose, session, onSignOut, onS
 
   return (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-end sm:items-center justify-center animate-sheetBackdrop"
+      className="fixed inset-0 bg-black/80 z-50 flex items-end sm:items-center justify-center animate-sheetBackdrop"
       onClick={onClose}
     >
       <div

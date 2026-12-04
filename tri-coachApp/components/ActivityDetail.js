@@ -194,7 +194,7 @@ export default function ActivityDetail({ activity, session, workouts, onClose, o
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-end sm:items-center justify-center animate-sheetBackdrop" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/80 z-50 flex items-end sm:items-center justify-center animate-sheetBackdrop" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
         className="bg-ink-900 border border-ink-800 sm:border w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4 shadow-2xl text-ink-100 max-h-[92dvh] overflow-y-auto animate-slideUp sm:animate-none"

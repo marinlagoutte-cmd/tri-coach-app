@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import CalendarView from '../components/CalendarView';
 import WeekHeader from '../components/WeekHeader';
 import ChatMessage from '../components/ChatMessage';
@@ -308,9 +308,27 @@ function localISODate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+// useLayoutEffect n'existe pas côté serveur (la page est rendue par Next) : useEffect y fait office de repli.
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 export default function Home() {
   const { t, lang } = useI18n();
   const [activeTab, setActiveTab] = useState('today'); // écran « Aujourd'hui » à l'ouverture
+  // Comme une app : chaque onglet retrouve l'endroit où on l'a laissé (et commence en haut la première
+  // fois). Sans ça, la page gardait le défilement de l'onglet précédent : l'écran d'arrivée s'ouvrait à
+  // mi-hauteur, ou « sautait » quand il était plus court.
+  const tabScroll = useRef({});
+  const scrollTabRef = useRef(activeTab);
+  useEffect(() => {
+    const onScroll = () => { tabScroll.current[scrollTabRef.current] = window.scrollY; };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  useIsoLayoutEffect(() => {
+    if (scrollTabRef.current === activeTab) return;
+    scrollTabRef.current = activeTab; // avant tout nouvel événement de défilement : il appartient désormais au nouvel onglet
+    window.scrollTo(0, tabScroll.current[activeTab] || 0);
+  }, [activeTab]);
   // Sous-onglet de l'onglet Outils — Nutrition, Météo, ou Pression pneus (le Profil &
   // données santé a désormais son propre onglet principal, voir plus bas). Séparé de
   // `activeTab` : ce n'est pas un onglet de la barre principale, juste une sous-navigation
@@ -1281,21 +1299,21 @@ export default function Home() {
   }
   if (isSupabaseConfigured && !authReady) {
     return (
-      <div className="min-h-screen bg-ink-950 flex items-center justify-center">
+      <div className="min-h-dvh bg-ink-950 flex items-center justify-center">
         <p className="text-xs text-ink-500 animate-pulse">Chargement…</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-100 font-body flex flex-col pb-[calc(6.5rem+env(safe-area-inset-bottom))] antialiased">
+    <div className="min-h-dvh bg-ink-950 text-ink-100 font-body flex flex-col pb-[calc(6.5rem+env(safe-area-inset-bottom))] antialiased">
 
       {/* HEADER — pt- supplémentaire pour ne pas passer sous l'encoche/la barre de statut
           une fois l'app lancée en plein écran (mode "standalone" installé). Volontairement
           minimal (logo + actions de compte) : les onglets vivent désormais dans la barre
           fixe en bas de l'écran, comme sur une app native, au lieu de s'empiler ici sous
           forme de deuxième bandeau — c'était le principal signal "site web dans un cadre". */}
-      <header className="sticky top-0 z-30 bg-ink-950/95 backdrop-blur-md border-b border-dashed border-ink-700 px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 flex items-center justify-between">
+      <header className="sticky top-0 z-30 bg-ink-950 border-b border-dashed border-ink-700 px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 flex items-center justify-between">
         <button
           type="button"
           onClick={() => setActiveTab('today')}
@@ -1624,7 +1642,7 @@ export default function Home() {
                 sheets={seasonPlan?.races || []}
                 weeks={seasonPlan?.weeks || []}
                 calendarWeeks={{ [mondayNIso]: 'N', [addDaysIso(mondayNIso, 7)]: 'N+1' }}
-                onOpenWeek={(key) => { setActiveWeek(key); setActiveTab('calendar'); window.scrollTo({ top: 0 }); }}
+                onOpenWeek={(key) => { setActiveWeek(key); tabScroll.current.calendar = 0; setActiveTab('calendar'); }}
               />
             </section>
 

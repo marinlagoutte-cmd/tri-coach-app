@@ -28,7 +28,7 @@ export default function QuickActions({ open, onClose, onAction, hiddenIds = [] }
   if (!open) return null;
   const tools = QUICK_ACTIONS.filter((a) => !hiddenIds.includes(a.id));
   return (
-    <div className="fixed inset-0 z-30 bg-black/60 backdrop-blur-[2px] animate-sheetBackdrop" onClick={onClose}>
+    <div className="fixed inset-0 z-30 bg-black/60 animate-sheetBackdrop" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"

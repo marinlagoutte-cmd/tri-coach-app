@@ -50,7 +50,7 @@ export default function AiDiagnosticsModal({ isOpen, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-md z-[60] flex items-end sm:items-center justify-center animate-sheetBackdrop"
+      className="fixed inset-0 bg-black/80 z-[60] flex items-end sm:items-center justify-center animate-sheetBackdrop"
       onClick={onClose}
     >
       <div
