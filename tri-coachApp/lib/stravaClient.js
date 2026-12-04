@@ -23,6 +23,7 @@ export function stravaSportToDiscipline(sportType) {
   if (s.includes('swim')) return 'NATATION';
   if (s.includes('ride') || s.includes('cycl') || s.includes('velomobile') || s.includes('handcycle')) return 'CYCLISME';
   if (s.includes('run') || s.includes('walk') || s.includes('hike')) return 'C.A.P';
+  if (s.includes('stair')) return 'ESCALIER'; // StairStepper (Technogym Climb), voir lib/stair.js
   return null; // discipline non reconnue (ex: musculation, ski...) : pas de correspondance auto
 }
 

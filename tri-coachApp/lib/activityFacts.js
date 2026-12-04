@@ -13,12 +13,14 @@ import {
 const BIKE = /ride|bike|cycl|vélo/i;
 const RUN = /run|trail|walk|hike/i;
 const SWIM = /swim|nat/i;
+const STAIR = /stair|escalier/i;
 
 export function activityDiscipline(activity) {
   const t = String(activity?.sport_type || activity?.type || '');
   if (SWIM.test(t)) return 'NATATION';
   if (BIKE.test(t)) return 'CYCLISME';
   if (RUN.test(t)) return 'C.A.P';
+  if (STAIR.test(t)) return 'ESCALIER';
   return null;
 }
 

@@ -9,6 +9,7 @@ export const SPORTS = [
   { id: 'C.A.P', label: 'Course' },
   { id: 'CYCLISME', label: 'Vélo' },
   { id: 'NATATION', label: 'Natation' },
+  { id: 'ESCALIER', label: 'Escalier' },
   { id: 'AUTRE', label: 'Autre' },
 ];
 
@@ -25,12 +26,13 @@ const SPORT_METRICS = {
   'C.A.P': ['distance', 'time', 'elevation', 'count'],
   CYCLISME: ['distance', 'time', 'elevation', 'count'],
   NATATION: ['distance', 'time', 'count'],
+  ESCALIER: ['elevation', 'time', 'count'], // saisie manuelle : le D+ (étages × 3 m) est la mesure, pas de distance
   AUTRE: ['time', 'count'],
 };
 
 export const metricsFor = (sport) => (SPORT_METRICS[sport] || SPORT_METRICS.ALL).map((id) => METRICS.find((m) => m.id === id));
 
-/** Groupe d'une sortie Strava : C.A.P, CYCLISME, NATATION, ou AUTRE (renfo, yoga, ski…). */
+/** Groupe d'une sortie Strava : C.A.P, CYCLISME, NATATION, ESCALIER, ou AUTRE (renfo, yoga, ski…). */
 export const sportGroup = (act) => stravaSportToDiscipline(act?.sport_type || act?.type) || 'AUTRE';
 
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -122,7 +124,7 @@ function labels(unit, s, today) {
  * Volume d'une période pour un sport.
  * @param {Array} activities lignes strava_activities
  * @param {{id: string, end: Date, days: number}} period sortie de periodRange() (kit)
- * @param {string} sport 'ALL' | 'C.A.P' | 'CYCLISME' | 'NATATION' | 'AUTRE'
+ * @param {string} sport 'ALL' | 'C.A.P' | 'CYCLISME' | 'NATATION' | 'ESCALIER' | 'AUTRE'
  * @returns {{unit, n, kind, start, end, bars, total, coverage, partial, previous}}
  *   bars[i] = { start, end, tick, title, distance_m, time_s, elevation_m, count, activities, known } ;
  *   coverage = jour de la plus ancienne sortie chargée (tous sports) ; previous = null si

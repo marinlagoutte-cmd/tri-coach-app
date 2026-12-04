@@ -78,7 +78,7 @@ export default async function handler(req, res) {
 
       const { data: activities, error: activitiesError } = await admin
         .from('strava_activities')
-        .select('sport_type, distance_m, moving_time_s, start_date')
+        .select('sport_type, distance_m, moving_time_s, total_elevation_m, start_date')
         .eq('user_id', userId)
         .gte('start_date', weekStartUTC.toISOString())
         .lte('start_date', now.toISOString());

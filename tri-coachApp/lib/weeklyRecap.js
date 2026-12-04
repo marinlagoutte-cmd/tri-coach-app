@@ -81,14 +81,14 @@ export function getCurrentParisWeekStartUTC(now = new Date()) {
   return new Date(mondayShifted.getTime() - offsetMin * 60000);
 }
 
-const DISCIPLINE_ORDER = ['NATATION', 'CYCLISME', 'C.A.P', 'AUTRE'];
+const DISCIPLINE_ORDER = ['NATATION', 'CYCLISME', 'C.A.P', 'ESCALIER', 'AUTRE'];
 
-const DISCIPLINE_ICONS = { NATATION: '🏊', CYCLISME: '🚴', 'C.A.P': '🏃', AUTRE: '⚡' };
+const DISCIPLINE_ICONS = { NATATION: '🏊', CYCLISME: '🚴', 'C.A.P': '🏃', ESCALIER: '🪜', AUTRE: '⚡' };
 
 const DISCIPLINE_LABELS = {
-  fr: { NATATION: 'Natation', CYCLISME: 'Vélo', 'C.A.P': 'Course', AUTRE: 'Autre' },
-  en: { NATATION: 'Swim', CYCLISME: 'Bike', 'C.A.P': 'Run', AUTRE: 'Other' },
-  es: { NATATION: 'Natación', CYCLISME: 'Bici', 'C.A.P': 'Carrera', AUTRE: 'Otro' },
+  fr: { NATATION: 'Natation', CYCLISME: 'Vélo', 'C.A.P': 'Course', ESCALIER: 'Escalier', AUTRE: 'Autre' },
+  en: { NATATION: 'Swim', CYCLISME: 'Bike', 'C.A.P': 'Run', ESCALIER: 'Stairs', AUTRE: 'Other' },
+  es: { NATATION: 'Natación', CYCLISME: 'Bici', 'C.A.P': 'Carrera', ESCALIER: 'Escaleras', AUTRE: 'Otro' },
 };
 
 const STRINGS = {
@@ -137,16 +137,18 @@ export function buildWeeklyRecap({ activities = [], plannedCount = 0, lang = 'fr
   let totalDurationS = 0;
   activities.forEach((a) => {
     const discipline = stravaSportToDiscipline(a.sport_type) || 'AUTRE';
-    if (!byDiscipline[discipline]) byDiscipline[discipline] = { count: 0, distanceM: 0, durationS: 0 };
+    if (!byDiscipline[discipline]) byDiscipline[discipline] = { count: 0, distanceM: 0, durationS: 0, elevationM: 0 };
     byDiscipline[discipline].count += 1;
+    byDiscipline[discipline].elevationM += Number(a.total_elevation_m || 0);
     byDiscipline[discipline].distanceM += Number(a.distance_m || 0);
     byDiscipline[discipline].durationS += Number(a.moving_time_s || 0);
     totalDurationS += Number(a.moving_time_s || 0);
   });
 
   const disciplineParts = DISCIPLINE_ORDER.filter((k) => byDiscipline[k]?.count).map((k) => {
-    const { count, distanceM, durationS } = byDiscipline[k];
-    const metric = distanceM > 0 ? `${(distanceM / 1000).toFixed(1)} km` : formatDurationLabel(durationS);
+    const { count, distanceM, durationS, elevationM } = byDiscipline[k];
+    // Escalier : pas de distance, le D+ est la mesure.
+    const metric = k === 'ESCALIER' && elevationM > 0 ? `${Math.round(elevationM)} m D+` : distanceM > 0 ? `${(distanceM / 1000).toFixed(1)} km` : formatDurationLabel(durationS);
     return `${DISCIPLINE_ICONS[k]} ${labels[k]} ${count}× ${metric}`;
   });
 

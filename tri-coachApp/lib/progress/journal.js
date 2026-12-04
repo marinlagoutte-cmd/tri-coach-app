@@ -9,6 +9,7 @@ export const JOURNAL_SPORTS = [
   { id: 'C.A.P', label: 'Course' },
   { id: 'CYCLISME', label: 'Vélo' },
   { id: 'NATATION', label: 'Natation' },
+  { id: 'ESCALIER', label: 'Escalier' },
   { id: 'AUTRE', label: 'Autre' },
 ];
 
@@ -116,6 +117,7 @@ const NOUNS = {
   NATATION: ['nage', 'nages'],
   CYCLISME: ['sortie vélo', 'sorties vélo'],
   'C.A.P': ['course', 'courses'],
+  ESCALIER: ["séance d'escalier", "séances d'escalier"],
   AUTRE: ['autre séance', 'autres séances'],
 };
 const plural = (n, [one, many]) => `${n} ${n > 1 ? many : one}`;

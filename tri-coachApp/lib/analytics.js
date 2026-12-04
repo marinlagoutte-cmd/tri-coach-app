@@ -260,6 +260,7 @@ export function activityIntensityZone(act, profile) {
  * Si aucune zone n'est déterminable (pas de FC/puissance moyenne sur cette séance),
  * on retombe sur le facteur Z2 (zone la plus fréquente en volume chez un triathlète)
  * à titre d'estimation par défaut — jamais silencieuse : `estimated: true` le signale.
+ * Escalier (StairStepper, saisie manuelle sans FC) : même règle, durée × 0,7 (Z2), sans cas particulier.
  */
 export function computeActivityLoad(act, profile) {
   const durationMin = (act?.moving_time_s || 0) / 60;
@@ -377,6 +378,7 @@ export function stravaSportGroup(sportType) {
   if (s.includes('weighttraining') || s.includes('strengthtraining') || s.includes('crossfit') || s.includes('workout')) {
     return { key: 'WeightTraining', label: 'Renfo', color: '#92400E' };
   }
+  if (s.includes('stair')) return { key: 'StairStepper', label: 'Escalier', color: '#F5F1EA' }; // crème : neutre fort, la charte n'a que 3 teintes de discipline
   if (s.includes('yoga')) return { key: 'Yoga', label: 'Yoga', color: '#A855F7' };
   if (s.includes('rowing') || s.includes('canoe') || s.includes('kayak')) return { key: 'Rowing', label: 'Aviron', color: '#0EA5E9' };
   if (s.includes('ski') || s.includes('snowboard')) return { key: 'Ski', label: 'Ski', color: '#7DD3FC' };
@@ -467,6 +469,7 @@ const SPORT_FILTERS = {
   'C.A.P': (act) => stravaSportToDiscipline(act.sport_type || act.type) === 'C.A.P',
   CYCLISME: (act) => stravaSportToDiscipline(act.sport_type || act.type) === 'CYCLISME',
   NATATION: (act) => stravaSportToDiscipline(act.sport_type || act.type) === 'NATATION',
+  ESCALIER: (act) => stravaSportToDiscipline(act.sport_type || act.type) === 'ESCALIER',
   // "Autre" = tout ce que stravaSportToDiscipline ne reconnaît pas (musculation, ski, yoga...).
   AUTRE: (act) => stravaSportToDiscipline(act.sport_type || act.type) === null,
 };

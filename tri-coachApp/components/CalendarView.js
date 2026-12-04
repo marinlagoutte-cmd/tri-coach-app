@@ -8,6 +8,11 @@ import { stravaSportToDiscipline } from '../lib/stravaClient';
 
 export { shortLabel };
 
+// Chiffres d'une activité réalisée dans une pastille : l'escalier n'a pas de distance, son D+ la remplace.
+const activityStats = (a) => (stravaSportToDiscipline(a.sport_type) === 'ESCALIER'
+  ? `${formatDurationFromSeconds(a.moving_time_s)} · ${Math.round(a.total_elevation_m || 0)} m D+`
+  : `${formatKm(a.distance_m)} · ${formatDurationFromSeconds(a.moving_time_s)}`);
+
 // Pastille compacte pour une activité Strava RÉALISÉE ce jour-là (ligne sous les
 // séances prévues). Volontairement minimaliste : distance/durée + indicateur de
 // correspondance, le détail complet (carte, FC, puissance, analyse IA) est dans
@@ -31,7 +36,7 @@ function ActivityPill({ activity, onSelectActivity }) {
         )}
       </div>
       <p className="text-[10px] font-mono text-ink-300 mt-1 truncate">
-        {formatKm(activity.distance_m)} · {formatDurationFromSeconds(activity.moving_time_s)}
+        {activityStats(activity)}
       </p>
     </button>
   );
@@ -47,6 +52,8 @@ export function badgeClass(type) {
       return 'bg-emerald-950 text-emerald-400 border-emerald-800';
     case 'BRICK':
       return 'bg-purple-950 text-purple-400 border-purple-800';
+    case 'STAIR':
+      return 'bg-ink-900 text-ink-100 border-ink-700';
     default:
       return 'bg-ink-900 text-ink-400 border-ink-800';
   }
@@ -175,7 +182,7 @@ function MergedSessionPill({ workout, activity, compact, onSelectActivity, isVal
         {workout.title}
       </p>
       <p className="text-[10px] font-mono text-emerald-400 mt-1 truncate">
-        Réalisé · {formatKm(activity.distance_m)} · {formatDurationFromSeconds(activity.moving_time_s)}
+        Réalisé · {activityStats(activity)}
       </p>
       {plannedDayIfDifferent && (
         <p className="text-[10px] text-ink-500 mt-0.5">Prévue {plannedDayIfDifferent}</p>

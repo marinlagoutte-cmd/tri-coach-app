@@ -239,7 +239,7 @@ export default function VolumeCard({ activities, onSelectActivity, period, perio
           <p><strong className="text-ink-50">Distance</strong> : les kilomètres enregistrés par Strava. <strong className="text-ink-50">Temps</strong> : le temps en mouvement, sans les pauses. <strong className="text-ink-50">D+</strong> : le dénivelé positif cumulé. <strong className="text-ink-50">Séances</strong> : le nombre de sorties.</p>
           <p>Une barre = un jour (1S), une semaine du lundi au dimanche (1M = 4 semaines, 3M = 12, 6M = 24, semaine en cours comprise) ou un mois (Année, 1A).</p>
           <p>La variation compare au même stade de la période d’avant (par exemple du lundi au samedi contre du lundi au samedi) : une semaine en cours n’est pas comparée à une semaine entière. Le pointillé donne la moyenne par barre de la période d’avant.</p>
-          <p>Les données viennent de tes sorties Strava synchronisées dans Tri-Coach. « Autre » regroupe ce qui n’est ni course, ni vélo, ni natation (renfo, yoga, ski…). Sans historique chargé assez ancien, la comparaison n’est pas affichée.</p>
+          <p>Les données viennent de tes sorties Strava synchronisées dans Tri-Coach. « Escalier » : séances saisies à la main sur Strava, sans distance, leur D+ (étages × 3 m) compte dans le total. « Autre » regroupe ce qui n’est ni course, ni vélo, ni natation, ni escalier (renfo, yoga, ski…). Sans historique chargé assez ancien, la comparaison n’est pas affichée.</p>
         </HowToRead>
       </DetailSheet>
     </>

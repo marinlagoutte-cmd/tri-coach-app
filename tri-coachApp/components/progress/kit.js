@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { stravaSportToDiscipline } from '../../lib/stravaClient';
+import { formatStairSummary } from '../../lib/stair';
 import { activityDay, PERIODS as PERIODS_LIST } from '../../lib/progress/period';
 
 // Couleurs de marque (DESIGN.md). Les gris viennent toujours des variables --ink-* du thème.
@@ -24,6 +25,7 @@ export function sportColor(group, dark = true) {
     case 'NATATION': case 'SWIM': return dark ? BRAND.etelLight : BRAND.etel;
     case 'CYCLISME': case 'BIKE': return dark ? BRAND.terrainLight : BRAND.terrain;
     case 'C.A.P': case 'RUN': return dark ? BRAND.foretLight : BRAND.foret;
+    case 'ESCALIER': case 'STAIR': return dark ? 'rgb(245 241 234)' : 'rgb(20 20 18)'; // encre (--ink-50), voir components/ui/sport.js
     default: return dark ? 'rgb(172 166 154)' : 'rgb(96 91 83)';
   }
 }
@@ -280,6 +282,7 @@ const DOT_CLASS = {
   NATATION: 'bg-etel dark:bg-volt-300',
   CYCLISME: 'bg-terrain dark:bg-terrain-light',
   'C.A.P': 'bg-foret dark:bg-foret-light',
+  ESCALIER: 'bg-ink-50',
 };
 
 /** Ligne d'activité Strava (listes « activités du jour / de la semaine ») : toute la ligne ouvre l'activité. */
@@ -288,12 +291,14 @@ export function ActivityRow({ act, right, onSelect }) {
   const km = act.distance_m ? (act.distance_m / 1000).toFixed(act.distance_m >= 10000 ? 0 : 1).replace('.', ',') : null;
   const min = Math.round((act.moving_time_s || 0) / 60);
   const dur = min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min} min`;
+  // Escalier : pas de distance, la ligne donne « Escalier · 47 min · 633 m D+ · ≈ 211 étages ».
+  const detail = stravaSportToDiscipline(act.sport_type) === 'ESCALIER' ? formatStairSummary(act) : `${dur}${km ? ` · ${km} km` : ''}`;
   return (
     <button type="button" onClick={() => onSelect?.(act)} className="w-full min-h-[52px] flex items-center gap-2.5 text-left py-1.5">
       <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${DOT_CLASS[stravaSportToDiscipline(act.sport_type)] || 'bg-ink-400'}`} aria-hidden="true" />
       <span className="flex-1 min-w-0">
         <span className="block text-[14px] font-semibold text-ink-50 truncate">{act.name || act.sport_type}</span>
-        <span className="block text-[12px] text-ink-400 tabular-nums">{day ? DAY_FMT.format(day) : ''} · {dur}{km ? ` · ${km} km` : ''}</span>
+        <span className="block text-[12px] text-ink-400 tabular-nums">{day ? DAY_FMT.format(day) : ''} · {detail}</span>
       </span>
       {right}
     </button>

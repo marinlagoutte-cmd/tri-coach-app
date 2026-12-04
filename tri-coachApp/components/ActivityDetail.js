@@ -3,6 +3,7 @@ import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Filler } from 'chart.js';
 import { supabase } from '../lib/supabase';
 import { stravaSportToDiscipline } from '../lib/stravaClient';
+import { isStairActivity, formatStairSummary } from '../lib/stair';
 import { shortLabel } from '../lib/workouts';
 import { formatKm, formatDurationFromSeconds, formatPaceFromSpeedMs, isoDateToDayName } from '../lib/stravaMatch';
 import { DARK_TILES, TILES_ATTRIBUTION } from '../lib/mapTiles';
@@ -95,6 +96,8 @@ export default function ActivityDetail({ activity, session, workouts, onClose, o
   const [streams, setStreams] = useState(null);
   const [streamsLoading, setStreamsLoading] = useState(false);
   const [streamsError, setStreamsError] = useState('');
+  // Escalier : description Strava (FC, puissance saisies à la main), lue à la demande, jamais stockée.
+  const [description, setDescription] = useState('');
   const [matchSaving, setMatchSaving] = useState(false);
   // Sélection EN COURS dans le <select>, distincte de l'association déjà confirmée
   // (activity.matched_workout_id + match_confirmed) — tant que "Confirmer" n'a pas
@@ -108,9 +111,25 @@ export default function ActivityDetail({ activity, session, workouts, onClose, o
   }, [activity?.id, activity?.matched_workout_id]);
 
   useEffect(() => {
+    setDescription('');
+    if (!activity || !isStairActivity(activity) || !session?.access_token) return undefined;
+    let cancelled = false;
+    fetch('/api/strava/description', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: session.access_token, activityId: activity.id }),
+    })
+      .then((r) => r.json())
+      .then((data) => { if (!cancelled && data.description) setDescription(data.description); })
+      .catch(() => {}); // la description est un plus : pas de message d'erreur
+    return () => { cancelled = true; };
+  }, [activity?.id, session?.access_token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     if (!activity) return;
     setStreams(null);
     setStreamsError('');
+    if (isStairActivity(activity)) return; // saisie manuelle : ni tracé ni courbes à charger
     if (activity.streams) { setStreams(activity.streams); return; }
     if (!session?.access_token) return;
     setStreamsLoading(true);
@@ -131,6 +150,7 @@ export default function ActivityDetail({ activity, session, workouts, onClose, o
   if (!activity) return null;
 
   const discipline = stravaSportToDiscipline(activity.sport_type);
+  const isStair = isStairActivity(activity);
   const isoDayOfActivity = (isoDateToDayName(activity.start_date_local || activity.start_date) || '').toLowerCase();
   const weekWorkouts = (workouts?.N || []).filter((w) => w.type !== 'REPOS');
   const matchedWorkout = weekWorkouts.find((w) => w.id === activity.matched_workout_id);
@@ -191,23 +211,28 @@ export default function ActivityDetail({ activity, session, workouts, onClose, o
               Strava · {shortLabel(discipline || '')}
             </span>
             <p className="text-xs font-bold text-ink-50 mt-1.5">{activity.name}</p>
+            {isStair && <p className="text-[12px] text-ink-300 mt-1 tabular-nums">{formatStairSummary(activity)}</p>}
           </div>
           <button onClick={onClose} className="text-ink-400 hover:text-ink-50 font-bold p-1 min-h-tap min-w-[44px]">✕</button>
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
-          <div className="bg-ink-950 border border-ink-800 p-2.5 rounded-xl">
-            <span className="text-[11px] text-ink-500 block">Distance</span>
-            <span className="font-bold text-volt-400">{formatKm(activity.distance_m)}</span>
-          </div>
+          {!isStair && (
+            <div className="bg-ink-950 border border-ink-800 p-2.5 rounded-xl">
+              <span className="text-[11px] text-ink-500 block">Distance</span>
+              <span className="font-bold text-volt-400">{formatKm(activity.distance_m)}</span>
+            </div>
+          )}
           <div className="bg-ink-950 border border-ink-800 p-2.5 rounded-xl">
             <span className="text-[11px] text-ink-500 block">Durée</span>
             <span className="font-bold text-volt-400">{formatDurationFromSeconds(activity.moving_time_s)}</span>
           </div>
-          <div className="bg-ink-950 border border-ink-800 p-2.5 rounded-xl">
-            <span className="text-[11px] text-ink-500 block">Allure moy.</span>
-            <span className="font-bold text-volt-400">{formatPaceFromSpeedMs(activity.average_speed_ms)}</span>
-          </div>
+          {!isStair && (
+            <div className="bg-ink-950 border border-ink-800 p-2.5 rounded-xl">
+              <span className="text-[11px] text-ink-500 block">Allure moy.</span>
+              <span className="font-bold text-volt-400">{formatPaceFromSpeedMs(activity.average_speed_ms)}</span>
+            </div>
+          )}
           {activity.average_heartrate && (
             <div className="bg-ink-950 border border-ink-800 p-2.5 rounded-xl">
               <span className="text-[11px] text-ink-500 block">FC moy./max</span>
@@ -227,6 +252,13 @@ export default function ActivityDetail({ activity, session, workouts, onClose, o
             </div>
           )}
         </div>
+
+        {description && (
+          <div className="bg-ink-950 border border-ink-800 p-2.5 rounded-xl">
+            <span className="text-[11px] text-ink-500 block mb-1">Description Strava</span>
+            <p className="text-xs text-ink-200 leading-relaxed whitespace-pre-line">{description}</p>
+          </div>
+        )}
 
         {activity.summary_polyline && <ActivityMap polyline={activity.summary_polyline} />}
 

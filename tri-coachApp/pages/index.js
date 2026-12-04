@@ -28,6 +28,7 @@ import TabTip from '../components/help/TabTip';
 import InfoTip from '../components/help/InfoTip';
 import { TAB_TIPS } from '../lib/helpContent';
 import { summarizeRecentTraining, findPastUnconfirmedSessions, describeMissedForAI } from '../lib/recentTraining';
+import { normalizeStairActivity } from '../lib/stair';
 import { getSeasonOutlook } from '../lib/seasonPlan';
 import { parseSeasonPlan, fillWeeksFromSeason, seasonWeek, seasonWeekInfo, mondayOfIso, addDaysIso, mergeSeasonRaces, removeSeasonRaces } from '../lib/seasonImport';
 import { appendJournal, diffSessions, buildCoachDossier, dossierFileName } from '../lib/coachDossier';
@@ -549,7 +550,8 @@ export default function Home() {
       .gte('start_date', new Date(Date.now() - 400 * 86400000).toISOString())
       .order('start_date', { ascending: false })
       .limit(1000);
-    if (!error && data) setStravaActivities(data);
+    // Les séances d'escalier importées avant la reconnaissance du type (lues « TrailRun ») redeviennent StairStepper (lib/stair.js).
+    if (!error && data) setStravaActivities(data.map(normalizeStairActivity));
   };
 
   // Développement local seulement (code retiré du build de production) : sans Supabase, on peut

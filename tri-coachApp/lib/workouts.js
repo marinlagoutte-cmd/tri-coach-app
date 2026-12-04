@@ -795,7 +795,7 @@ export function getIncompleteWorkouts(workoutsObj) {
 // TOUT l'affichage de cette séance (badge, filtre par sport, calendrier : une
 // séance de type non reconnu n'est filtrée dans AUCUN sport et disparaît du
 // calendrier). Cette fonction reconnaît la discipline quel que soit le texte
-// exact renvoyé par l'IA et la ramène TOUJOURS vers une des 5 valeurs canoniques
+// exact renvoyé par l'IA et la ramène TOUJOURS vers une des 6 valeurs canoniques
 // utilisées partout dans l'app.
 /** Paire « double seuil » (matin + soir, même discipline) : exception voulue au « 1 discipline par séance du jour ». */
 export function isDoubleThresholdPair(sessions) {
@@ -806,6 +806,7 @@ export function classifyDiscipline(type) {
   const t = (type || '').toUpperCase();
   if (!t) return null;
   if (t.includes('REPOS') || t.includes('REST') || t.includes('OFF')) return 'REPOS';
+  if (t.includes('ESCALIER') || t.includes('STAIR')) return 'ESCALIER'; // Technogym Climb (lib/stair.js)
   if (t.includes('ENCHA') || t.includes('BRICK')) return 'ENCHAÎNEMENT';
   if (t.includes('NATATION') || t.includes('SWIM') || t.includes('NAGE') || t.includes('NAT')) return 'NATATION';
   if (t.includes('CYCLISME') || t.includes('VELO') || t.includes('VÉLO') || t.includes('BIKE') || t.includes('CYCL')) return 'CYCLISME';
@@ -839,6 +840,8 @@ export function shortLabel(type) {
       return 'RUN';
     case 'ENCHAÎNEMENT':
       return 'BRICK';
+    case 'ESCALIER':
+      return 'STAIR';
     case 'REPOS':
       return 'REPOS';
     default:

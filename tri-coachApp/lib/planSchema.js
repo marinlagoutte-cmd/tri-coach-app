@@ -19,7 +19,8 @@ import { DAYS_OF_WEEK } from './defaults';
 // RENFO : séances de renforcement venues d'un plan de saison importé (lib/seasonImport.js) —
 // dans l'énumération pour que le coach puisse les conserver telles quelles quand il ajuste
 // une semaine. classifyDiscipline ne les rattache à aucune des disciplines d'endurance.
-export const WORKOUT_TYPES = ['NATATION', 'CYCLISME', 'C.A.P', 'ENCHAÎNEMENT', 'REPOS', 'RENFO'];
+// ESCALIER : séances Technogym Climb du plan v16 (rapprochées des activités Strava StairStepper).
+export const WORKOUT_TYPES = ['NATATION', 'CYCLISME', 'C.A.P', 'ENCHAÎNEMENT', 'REPOS', 'RENFO', 'ESCALIER'];
 
 const str = (description) => ({ type: 'string', description });
 

@@ -4,6 +4,7 @@
 // réellement passé dans chaque zone ; sinon toute la sortie va dans la zone de sa moyenne
 // (méthode historique de lib/zones.js) et elle est comptée comme « estimée ».
 import { STORAGE_KEYS, loadFromStorage } from '../storage';
+import { STAIR_SPORT } from '../stair';
 import {
   ZONE_META, RUN_SPORTS, BIKE_SPORTS, SWIM_SPORTS, zoneForValue, resolveSeedZones,
   defaultHrZones, defaultPowerZones, defaultPaceZones,
@@ -29,6 +30,8 @@ export const ZONE_GROUPS = [
   { id: 'run', label: 'Course', sports: RUN_SPORTS, metrics: ['hr', 'pace'] },
   { id: 'bike', label: 'Vélo', sports: BIKE_SPORTS, metrics: ['hr', 'power'] },
   { id: 'swim', label: 'Natation', sports: SWIM_SPORTS, metrics: ['hr'] },
+  // Escalier : FC seulement, et seulement si la sortie en a une (la saisie manuelle n'en a aucune : rien n'est compté).
+  { id: 'stair', label: 'Escalier', sports: [STAIR_SPORT], metrics: ['hr'] },
 ];
 
 export function sportGroupOf(act) {

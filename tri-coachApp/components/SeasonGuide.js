@@ -354,6 +354,14 @@ export default function SeasonGuide({ guide, focusSectionId = null, todayIso = n
     return () => clearTimeout(t);
   }, [focusSectionId]);
 
+  const jumpTo = (id) => {
+    setOpen((prev) => new Set(prev).add(id));
+    setTimeout(() => document.getElementById(`guide-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
+  // Semaine en cours d'après le bloc « semaines » du guide (carte en tête : le plus utile au quotidien).
+  const weeksSection = guide?.sections?.find((sec) => sec.blocks.some((b) => b.t === 'weeks'));
+  const currentWeek = todayIso ? weeksSection?.blocks.find((b) => b.t === 'weeks')?.items?.find((w) => w.start <= todayIso && todayIso <= w.end) : null;
+
   const q = norm(query.trim());
   const filtered = useMemo(() => {
     if (!guide?.sections) return [];
@@ -403,6 +411,20 @@ export default function SeasonGuide({ guide, focusSectionId = null, todayIso = n
           </button>
         )}
       </label>
+      {!searching && currentWeek && (
+        <div className="rounded-md border-l-4 border-volt-500 bg-volt-500/10 px-3.5 py-3 space-y-1.5">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-volt-500">Cette semaine · {currentWeek.code}</p>
+          <p className="text-[14px] font-semibold text-ink-50 leading-snug">{currentWeek.type}<span className="font-normal text-ink-400"> · {currentWeek.dates}</span></p>
+          <p className="text-[13px] text-ink-200 tabular-nums">{currentWeek.volume}{currentWeek.dplus ? ` · ${currentWeek.dplus} m D+` : ''}</p>
+          {currentWeek.focus && <p style={JUSTIFY} className="text-[13px] text-ink-300 leading-[1.55]">{currentWeek.focus}</p>}
+          {(currentWeek.notes || []).length > 0 && weeksSection && (
+            <button type="button" onClick={() => jumpTo(weeksSection.id)} className="text-[12.5px] font-semibold text-volt-500 min-h-[36px] pt-1">
+              Lire les notes de la semaine →
+            </button>
+          )}
+        </div>
+      )}
+
       {searching && (
         <p role="status" className="text-[12px] text-ink-400">
           {totalHits ? `${totalHits} passage${totalHits > 1 ? 's' : ''} dans ${filtered.length} section${filtered.length > 1 ? 's' : ''}` : 'Aucun résultat.'}

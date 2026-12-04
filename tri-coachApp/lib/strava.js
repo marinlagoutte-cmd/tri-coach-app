@@ -11,6 +11,8 @@
 //   STRAVA_WEBHOOK_VERIFY_TOKEN   (privé, chaîne arbitraire choisie par toi,
 //                                  utilisée pour valider l'abonnement webhook)
 
+import { normalizeStairActivity } from './stair';
+
 const STRAVA_TOKEN_URL = 'https://www.strava.com/oauth/token';
 const STRAVA_API_BASE = 'https://www.strava.com/api/v3';
 
@@ -120,10 +122,11 @@ export async function fetchStravaActivities(accessToken, { page = 1, perPage = 2
  * n'avoir qu'une seule implémentation (auparavant dupliquée dans pages/api/strava/webhook.js).
  */
 export function toActivityRow(raw, userId) {
+  const typed = normalizeStairActivity(raw); // « Stair-Stepper » sans distance → StairStepper (lib/stair.js)
   return {
     id: raw.id,
     user_id: userId,
-    sport_type: raw.sport_type || raw.type || null,
+    sport_type: typed.sport_type || typed.type || null,
     name: raw.name || null,
     start_date: raw.start_date,
     start_date_local: raw.start_date_local,

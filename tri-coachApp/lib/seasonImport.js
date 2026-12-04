@@ -24,13 +24,17 @@
 // code (ex. "V1", renvoie à la bibliothèque du guide), slot (Matin / Midi / Après-midi /
 // Soir / Journée), objective, treadmill (version tapis), notes, dplus (m), distanceM,
 // optional, refFtp (FTP de référence des watts, voir workouts.js:scaleSeasonWatts).
-// Type supplémentaire accepté : "RENFO" (renforcement, toujours le soir chez Marin).
+// Types supplémentaires acceptés : "RENFO" (renforcement, toujours le soir chez Marin) et "ESCALIER"
+// (Technogym Climb, rapproché des activités Strava StairStepper). Une séance non-REPOS dont le titre
+// annonce l'escalier (« C10 · Escalier D+ (Technogym Climb) ») est ramenée à "ESCALIER" à l'import,
+// quel que soit le type écrit dans le fichier (le tapis C9, lui, reste "C.A.P").
 //
 // meta.replaceCurrentWeek (facultatif) : lors d'une MISE À JOUR, la semaine en cours est
 // normalement conservée ; ce drapeau demande de la remplacer elle aussi (plan réécrit à
 // partir de la semaine en cours, après analyse des activités réelles).
 
 import { DAYS_OF_WEEK } from './defaults';
+import { isStairTitle } from './stair';
 
 export const SEASON_PLAN_FORMAT = 'tri-coach-season-plan';
 export const SEASON_PLAN_VERSION = 1;
@@ -81,6 +85,7 @@ export function parseSeasonPlan(input) {
       return {
         intensity: '', effortZone: '', cardio: '', rpe: '', cadence: '', restTime: '', structure: '', desc: '',
         ...s,
+        type: s.type !== 'REPOS' && isStairTitle(s.title) ? 'ESCALIER' : s.type,
         duration: s.duration || '0 min',
         id: s.id || `p${w.weekStart.replace(/-/g, '')}-${si + 1}`,
         modified: false,
