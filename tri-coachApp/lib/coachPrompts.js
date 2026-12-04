@@ -792,7 +792,7 @@ export function compactWeek(week, dateLabels = null, feedbackById = null) {
     const date = dateLabels?.[w.day] ? ` ${dateLabels[w.day]}` : '';
     if (w.type === 'REPOS') return `- [${w.id}] ${w.day}${date} — REPOS`;
     const fb = feedbackById?.get?.(w.id);
-    const done = fb ? ` — ✓ validée (dureté ${fb.difficulty}/10, forme ${fb.capacity}/10)` : '';
+    const done = fb ? ` — ✓ validée (dureté ${fb.difficulty}/10, forme ${fb.capacity}/10${fb.note ? `, sensations : « ${String(fb.note).replace(/\s+/g, ' ')} »` : ''})` : '';
     return `- [${w.id}] ${w.day}${date} — ${w.type} « ${w.title} » ${w.duration} — ${w.intensity || '-'} — ${w.effortZone || w.cardio || '-'}${done}\n  ${String(w.desc || w.structure || '').replace(/\n+/g, ' / ')}`;
   }).join('\n');
 }

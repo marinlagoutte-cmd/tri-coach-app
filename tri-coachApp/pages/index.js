@@ -38,7 +38,7 @@ import { buildLoadCycle, weekLoadInfo, rolloverWorkouts, LOAD_PATTERNS } from '.
 import { STORAGE_KEYS, loadFromStorage, saveToStorage, setStorageSaveHook } from '../lib/storage';
 import { DEFAULT_PROFILE, DEFAULT_TRAINING_PLAN, DEFAULT_WORKOUTS, EMPTY_TRAINING_PLAN, EMPTY_WORKOUTS, DAYS_OF_WEEK } from '../lib/defaults';
 import { computeRaceStats, shortLabel, sanitizeWorkout, forceRecalcWeekPaces, forceRecalcWorkoutPaces } from '../lib/workouts';
-import { analyzeFeedback, summarizeFeedbackTrend } from '../lib/feedback';
+import { summarizeFeedbackTrend, upsertSessionFeedback } from '../lib/feedback';
 import { computeCurrentPhase } from '../lib/cycleTracking';
 import { getWeekLabel } from '../lib/periodization';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -1227,9 +1227,9 @@ export default function Home() {
   };
 
   // --- VALIDATION D'UNE SÉANCE : ressenti dureté + forme physique ---
-  const handleSubmitFeedback = (workout, difficulty, capacity) => {
-    // Garde-fou : une séance déjà validée ne peut pas l'être une seconde fois.
-    if (feedbackHistory.some((f) => f.workoutId === workout.id)) return;
+  // Un seul ressenti par séance, mais il se corrige (fiche de la séance ou fiche Strava associée) :
+  // voir lib/feedback.js:upsertSessionFeedback.
+  const handleSubmitFeedback = (workout, difficulty, capacity, note = '') => {
     // Point 8 (cycle menstruel) "si besoin" — voir lib/feedback.js/isHigherPerceivedEffortPhase :
     // phase estimée au moment de la validation (proxy raisonnable du jour de la séance,
     // celle-ci étant généralement validée le jour même ou le lendemain). Toujours `null` si
@@ -1237,17 +1237,9 @@ export default function Home() {
     // que dans ce cas précis, jamais par défaut.
     const menstrualCycle = loadFromStorage(STORAGE_KEYS.menstrualCycle, null);
     const cyclePhase = computeCurrentPhase(menstrualCycle);
-    const analysis = analyzeFeedback(workout, { difficulty, capacity }, feedbackHistory, cyclePhase);
-    const entry = {
-      workoutId: workout.id,
-      day: workout.day,
-      difficulty,
-      capacity,
-      expectedDifficulty: analysis.expectedDifficulty,
-      timestamp: Date.now(),
-    };
-    setFeedbackHistory((prev) => [...prev, entry]);
-    logJournal('validation-seance', {
+    const { history, analysis, isEdit } = upsertSessionFeedback(feedbackHistory, workout, { difficulty, capacity, note }, { cyclePhase });
+    setFeedbackHistory(history);
+    logJournal(isEdit ? 'modification-ressenti' : 'validation-seance', {
       workoutId: workout.id, jour: workout.day, titre: workout.title, difficulty, capacity,
       expectedDifficulty: analysis.expectedDifficulty, ajustementPropose: Boolean(analysis.needsCheck),
     });
@@ -1932,6 +1924,11 @@ export default function Home() {
             setSelectedActivity(updated);
             setStravaActivities((prev) => prev.map((a) => (a.id === updated.id ? { ...a, ...updated } : a)));
           }}
+          feedbackHistory={feedbackHistory}
+          pendingAdjustment={pendingAdjustment}
+          onSubmitFeedback={handleSubmitFeedback}
+          onLightenWeek={handleLightenWeek}
+          onKeepAsIs={handleKeepAsIs}
         />
       )}
 

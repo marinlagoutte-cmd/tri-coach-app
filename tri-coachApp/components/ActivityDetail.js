@@ -7,6 +7,7 @@ import { isStairActivity, formatStairSummary } from '../lib/stair';
 import { shortLabel } from '../lib/workouts';
 import { formatKm, formatDurationFromSeconds, formatPaceFromSpeedMs, isoDateToDayName } from '../lib/stravaMatch';
 import { DARK_TILES, TILES_ATTRIBUTION } from '../lib/mapTiles';
+import SessionFeedback from './SessionFeedback';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Filler);
 
@@ -92,7 +93,7 @@ function StreamChart({ label, color, timeStream, dataStream, unit, invertY }) {
   );
 }
 
-export default function ActivityDetail({ activity, session, workouts, onClose, onActivityUpdated }) {
+export default function ActivityDetail({ activity, session, workouts, onClose, onActivityUpdated, feedbackHistory = [], pendingAdjustment = null, onSubmitFeedback, onLightenWeek, onKeepAsIs }) {
   const [streams, setStreams] = useState(null);
   const [streamsLoading, setStreamsLoading] = useState(false);
   const [streamsError, setStreamsError] = useState('');
@@ -313,6 +314,23 @@ export default function ActivityDetail({ activity, session, workouts, onClose, o
             <p className="text-[10px] text-emerald-400 font-bold">✓ Association confirmée — séances fusionnées dans le calendrier.</p>
           ) : null}
         </div>
+
+        {/* Ressenti : une fois l'association confirmée, le calendrier ouvre cette fiche et plus celle de
+            la séance prévue — c'est donc ici qu'on donne (ou corrige) son ressenti /10. */}
+        {matchedWorkout && activity.match_confirmed && (
+          <div className="space-y-1.5">
+            <span className="text-[11px] text-ink-500 tracking-widest block">Ton ressenti</span>
+            <SessionFeedback
+              workout={matchedWorkout}
+              existingFeedback={[...feedbackHistory].reverse().find((f) => f.workoutId === matchedWorkout.id) || null}
+              pendingAdjustment={pendingAdjustment}
+              startLabel="Donner mon ressenti"
+              onSubmit={(difficulty, capacity, note) => onSubmitFeedback?.(matchedWorkout, difficulty, capacity, note)}
+              onLighten={onLightenWeek}
+              onKeep={onKeepAsIs}
+            />
+          </div>
+        )}
 
         {/* Analyse IA — générée automatiquement à la réception de l'activité
             (voir pages/api/strava/webhook.js), jamais recalculée ici. */}

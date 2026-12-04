@@ -8,6 +8,39 @@ function parseRpe(rpe) {
   return m ? Number(m[1]) : 5; // valeur neutre si non renseignée
 }
 
+export const FEEDBACK_NOTE_MAX = 280;
+
+/**
+ * Enregistre — ou corrige — le ressenti d'une séance. Un seul ressenti par séance : s'il en existe
+ * déjà un, il est remplacé à sa place (même date d'origine, `editedAt` en plus) et ne compte pas
+ * dans la calibration personnelle utilisée pour juger le nouveau.
+ * `note` : sensation libre, facultative, tronquée à FEEDBACK_NOTE_MAX caractères.
+ */
+export function upsertSessionFeedback(history, workout, { difficulty, capacity, note = '' }, { cyclePhase = null, now = Date.now() } = {}) {
+  const list = Array.isArray(history) ? history : [];
+  const previous = [...list].reverse().find((f) => f.workoutId === workout.id) || null;
+  const analysis = analyzeFeedback(workout, { difficulty, capacity }, list.filter((f) => f.workoutId !== workout.id), cyclePhase);
+  const text = String(note || '').trim().slice(0, FEEDBACK_NOTE_MAX);
+  const entry = {
+    workoutId: workout.id,
+    day: workout.day,
+    difficulty,
+    capacity,
+    expectedDifficulty: analysis.expectedDifficulty,
+    timestamp: previous?.timestamp ?? now,
+    ...(text ? { note: text } : {}),
+    ...(previous ? { editedAt: now } : {}),
+  };
+  const next = [];
+  let placed = false;
+  for (const f of list) {
+    if (f.workoutId !== workout.id) next.push(f);
+    else if (!placed) { next.push(entry); placed = true; }
+  }
+  if (!placed) next.push(entry);
+  return { history: next, entry, analysis, isEdit: Boolean(previous) };
+}
+
 /**
  * Calibration personnelle : écart moyen, sur l'historique de l'athlète,
  * entre ce qu'il ressent (difficulty) et ce qui était prévu (RPE cible).

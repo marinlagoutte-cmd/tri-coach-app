@@ -4,7 +4,8 @@ import { parseIntervalStructure } from '../lib/intervalParser';
 import { fetchCurrentConditions, computeHeatPaceAdjustment, applyPaceAdjustment, applyPowerAdjustment } from '../lib/weather';
 import { isoDateToDayName } from '../lib/stravaMatch';
 import InfoTip from './help/InfoTip';
-import { X, CircleCheck, Footprints, Lightbulb, Mountain, Target } from 'lucide-react';
+import { X, Footprints, Lightbulb, Mountain, Target } from 'lucide-react';
+import SessionFeedback from './SessionFeedback';
 import { sportMeta, SportDot } from './ui/sport';
 import SectionTitle from './ui/SectionTitle';
 import NoteList from './ui/NoteList';
@@ -142,95 +143,6 @@ function IntervalBars({ desc }) {
   );
 }
 
-
-function RatingSlider({ label, value, onChange, hint }) {
-  return (
-    <div>
-      <div className="flex justify-between items-center mb-1">
-        <span className="text-[12px] font-medium text-ink-300">{label}</span>
-        <span className="text-[13px] font-semibold text-volt-500 tabular-nums">{value}/10</span>
-      </div>
-      <input
-        type="range"
-        min="1"
-        max="10"
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-volt-500"
-      />
-      {hint && <p className="text-[10px] text-ink-500 mt-0.5">{hint}</p>}
-    </div>
-  );
-}
-
-function SessionValidation({ workout, existingFeedback, pendingAdjustment, onSubmit, onLighten, onKeep }) {
-  const [showForm, setShowForm] = useState(false);
-  const [difficulty, setDifficulty] = useState(5);
-  const [capacity, setCapacity] = useState(5);
-  const [justValidated, setJustValidated] = useState(false);
-
-  const isPending = pendingAdjustment?.workout?.id === workout.id;
-
-  // Micro-pulse au tap : on ne rejoue l'animation qu'une fois, juste après la
-  // validation, puis on la coupe pour ne pas boucler indéfiniment sur le badge.
-  useEffect(() => {
-    if (!justValidated) return;
-    const t = setTimeout(() => setJustValidated(false), 1400);
-    return () => clearTimeout(t);
-  }, [justValidated]);
-
-  if (isPending) {
-    return (
-      <div className="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl space-y-2">
-        <p className="text-[11px] text-amber-300 leading-relaxed">⚠️ {pendingAdjustment.analysis.reason}</p>
-        <p className="text-[11px] text-ink-300">Faut-il alléger la suite de la semaine ?</p>
-        <div className="flex gap-2">
-          <button onClick={onLighten} className="flex-1 bg-volt-500 hover:bg-volt-600 text-white font-bold px-3 py-2 rounded-xl text-[11px] min-h-tap">
-            Alléger la semaine
-          </button>
-          <button onClick={onKeep} className="flex-1 bg-ink-800 hover:bg-ink-700 text-ink-50 font-bold px-3 py-2 rounded-xl text-[11px] min-h-tap">
-            Garder comme ça
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (existingFeedback) {
-    return (
-      <div
-        className={`bg-emerald-950/40 border border-emerald-800 p-3 rounded-xl text-[11px] text-emerald-300 flex justify-between ${justValidated ? 'animate-pulseGlow' : ''}`}
-      >
-        <span>✅ Séance validée</span>
-        <span className="font-mono">Dureté {existingFeedback.difficulty}/10 · Forme {existingFeedback.capacity}/10</span>
-      </div>
-    );
-  }
-
-  if (!showForm) {
-    return (
-      <button
-        onClick={() => setShowForm(true)}
-        className="w-full min-h-[46px] rounded-full bg-volt-500 text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2"
-      >
-        <CircleCheck size={17} aria-hidden="true" /> Valider la séance
-      </button>
-    );
-  }
-
-  return (
-    <div className="bg-ink-950 border border-ink-800 p-3 rounded-xl space-y-3">
-      <RatingSlider label="Dureté ressentie" value={difficulty} onChange={setDifficulty} hint="1 = très facile, 10 = extrêmement dur" />
-      <RatingSlider label="Forme physique" value={capacity} onChange={setCapacity} hint="1 = mauvaise forme, 10 = en pleine forme" />
-      <button
-        onClick={() => { onSubmit(difficulty, capacity); setShowForm(false); setJustValidated(true); }}
-        className="w-full bg-volt-500 hover:bg-volt-600 text-white font-bold px-3 py-2 rounded-xl text-xs min-h-tap"
-      >
-        Envoyer mon ressenti
-      </button>
-    </div>
-  );
-}
 
 // "Feuille de club" : "desc" est découpé via parseClubSessionDesc (lib/workouts.js) en
 // Échauffement / Corps de séance / Retour au calme, le total (natation) étant mis en avant.
@@ -420,11 +332,11 @@ export default function WorkoutDetail({ workout, onClose, existingFeedback, pend
         <SeasonPlanExtras workout={workout} part="bottom" />
 
         {workout.type !== 'REPOS' && (
-          <SessionValidation
+          <SessionFeedback
             workout={workout}
             existingFeedback={existingFeedback}
             pendingAdjustment={pendingAdjustment}
-            onSubmit={(difficulty, capacity) => onSubmitFeedback?.(workout, difficulty, capacity)}
+            onSubmit={(difficulty, capacity, note) => onSubmitFeedback?.(workout, difficulty, capacity, note)}
             onLighten={onLightenWeek}
             onKeep={onKeepAsIs}
           />
