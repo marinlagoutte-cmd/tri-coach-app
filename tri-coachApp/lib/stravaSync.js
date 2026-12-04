@@ -10,6 +10,7 @@
 // calendrier, insertion par lots) vivait uniquement dans sync.js — extraite ici pour ne pas
 // la dupliquer (et donc la faire diverger) entre le bouton manuel et le cron.
 import { fetchStravaActivities, fetchStravaActivityLaps, toActivityRow } from './strava';
+import { MAX_TRAINER_LOOKUPS, needsTrainerElevation, withTrainerElevation } from './trainerElevation';
 import { findAutoMatch, isInCurrentCalendarWeek, plannedSessionsOnDay } from './stravaMatch';
 import { loadAthleteContext } from './athleteContext';
 import { syncEquipmentFromStrava } from './equipment';
@@ -98,8 +99,14 @@ export async function importStravaActivities({
 
   const rows = [];
   const matchConfidence = new Map();
+  let trainerLookups = 0; // les tapis au-delà de MAX_TRAINER_LOOKUPS gardent 0 m jusqu'à leur prochaine mise à jour (webhook)
   for (const raw of missingActivities) {
-    const row = toActivityRow(raw, userId);
+    let row = toActivityRow(raw, userId);
+    if (needsTrainerElevation(raw) && trainerLookups < MAX_TRAINER_LOOKUPS) {
+      trainerLookups += 1;
+      // eslint-disable-next-line no-await-in-loop
+      row = await withTrainerElevation(stravaAccessToken, raw, row);
+    }
     const { weekKey, workoutId, confidence } = findAutoMatch(row, workouts, claimedWorkoutIds, { weekAnchor: trainingPlan?.weekAnchor });
     matchConfidence.set(row.id, confidence);
     rows.push({

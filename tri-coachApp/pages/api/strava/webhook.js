@@ -12,6 +12,7 @@
 //        (upsert par id d'activité) pour tolérer d'éventuels doublons de retry.
 import { waitUntil } from '@vercel/functions';
 import { ensureValidStravaToken, fetchStravaActivity, fetchStravaActivityLaps, toActivityRow } from '../../../lib/strava';
+import { withTrainerElevation } from '../../../lib/trainerElevation';
 import { findAutoMatch, plannedSessionsOnDay } from '../../../lib/stravaMatch';
 import { coAnalyzeStravaActivity } from '../../../lib/coGeneration';
 import { createDeadline } from '../../../lib/aiConfig';
@@ -50,7 +51,8 @@ async function handleActivityUpsert({ admin, athleteId, activityId, isUpdate }) 
   }
 
   const raw = await fetchStravaActivity(accessToken, activityId);
-  const row = toActivityRow(raw, tokenRow.user_id);
+  // Tapis : Strava annonce 0 m de D+, on le déduit de l'altitude (voir lib/trainerElevation.js).
+  const row = await withTrainerElevation(accessToken, raw, toActivityRow(raw, tokenRow.user_id));
 
   // Laps (tours) — best-effort : une activité sans découpage particulier (Strava en crée
   // toujours au moins un) ou un rare échec ne doit jamais faire échouer tout le traitement
