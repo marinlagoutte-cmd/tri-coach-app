@@ -2,7 +2,7 @@
 // Quota gratuit : 2 000 requêtes/jour, 40/minute, 50 points de passage par requête. Un « tronçon » = un appel.
 import { RouteError, fetchWithTimeout, orsSurfaceCategory, orsSlopeCategory } from './shared';
 
-const ORS_BASE = 'https://api.openrouteservice.org/v2/directions';
+const ORS_BASE = 'https://api.heigit.org/openrouteservice/v2/directions';
 
 export const id = 'ors';
 export const name = 'OpenRouteService';

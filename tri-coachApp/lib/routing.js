@@ -31,7 +31,7 @@
 import { LOOP_SPORTS, ORS_ROUND_TRIP_MAX_KM, ROUND_TRIP_OVERSHOOT_FACTOR, needsWaypointLoop } from './routePlanning';
 import { haversineKm, toRad, toDeg } from './geo';
 
-const ORS_BASE = 'https://api.openrouteservice.org/v2/directions';
+const ORS_BASE = 'https://api.heigit.org/openrouteservice/v2/directions';
 
 export function isOrsConfigured() {
   return Boolean(process.env.ORS_API_KEY);
